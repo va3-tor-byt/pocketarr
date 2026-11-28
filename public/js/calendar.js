@@ -41,8 +41,10 @@ async function loadCalendar(start, end) {
   return events;
 }
 
-Routes.calendar = async () => {
-  setScreen('calendar', `<div class="screen no-nav"><div id="cal"></div></div>`);
+Routes.calendar = () => Routes.dashboard(['calendar']);
+
+async function calendarInto(host) {
+  host.innerHTML = '<div id="cal"></div>';
   const st = App.cache.calendar || (App.cache.calendar = {});
   const today = new Date(); today.setHours(0, 0, 0, 0);
   if (!st.month) st.month = new Date(today.getFullYear(), today.getMonth(), 1);
@@ -50,6 +52,7 @@ Routes.calendar = async () => {
   let events = [];
 
   const draw = () => {
+    if (!$('#cal')) return;
     const m = st.month;
     const first = new Date(m.getFullYear(), m.getMonth(), 1);
     const gridStart = new Date(first); gridStart.setDate(1 - first.getDay());
@@ -119,4 +122,4 @@ Routes.calendar = async () => {
     draw();
   };
   await load();
-};
+}

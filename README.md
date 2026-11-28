@@ -4,7 +4,10 @@
 
 A phone-first web dashboard for **Sonarr, Radarr, qBittorrent and Tautulli**, laid out like nzb360. It runs as one small Docker container. Add it to your home screen on iOS or Android and it opens full-screen like a native app.
 
-- **Dashboard**: a swipeable banner of featured titles, what's playing now, active downloads, Recently Downloaded from Sonarr (grouped by show) and Radarr, up next
+- **Dashboard** with a bottom tab bar, like nzb360:
+  - **Movies / TV Shows**: a swipeable banner of your newest titles, Recently Downloaded (episodes grouped by show), and what's airing or releasing soon
+  - **Calendar**: see below
+  - **Server**: Tautulli streams and weekly stats, plus active downloads (Unraid metrics are planned)
 - **Universal Calendar**: month grid with movie and TV dots and *New Season* markers, plus the selected day's releases
 - **Sonarr / Radarr**: poster library with filters, sort and search; detail pages with per-season and per-episode monitoring; automatic and manual (interactive) search; delete files; queue; history; RSS sync / refresh / search-all-missing; health and disk space; add new series or movies
 - **qBittorrent**: live list with speeds, pause/resume, force start, recheck, category, delete (with or without files), add magnets
