@@ -1,0 +1,21 @@
+services:
+  pocketarr:
+    image: ghcr.io/va3-tor-byt/pocketarr:latest
+    # build: .   # or build from this folder
+    container_name: pocketarr
+    restart: unless-stopped
+    ports:
+      - "8484:8484"
+    environment:
+      APP_PASSWORD: "change-me"
+      SONARR_URL: "http://192.168.1.10:8989"
+      SONARR_API_KEY: ""
+      RADARR_URL: "http://192.168.1.10:7878"
+      RADARR_API_KEY: ""
+      QBIT_URL: "http://192.168.1.10:8080"
+      QBIT_USERNAME: "admin"
+      QBIT_PASSWORD: ""
+      TAUTULLI_URL: "http://192.168.1.10:8181"
+      TAUTULLI_API_KEY: ""
+      # Optional: links used by "View on Web" (defaults to the URLs above)
+      # SONARR_WEB_URL: "https://sonarr.example.com"
