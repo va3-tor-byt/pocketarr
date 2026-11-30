@@ -68,8 +68,8 @@ async function calendarInto(host) {
       const hasMovie = ev.some((e) => e.kind === 'movie'), hasTv = ev.some((e) => e.kind === 'tv');
       const premiere = ev.some((e) => e.premiere);
       cells.push(`<button class="cal-day ${d.getMonth() !== m.getMonth() ? 'out' : ''} ${k === dayKey(today) ? 'today' : ''} ${k === st.selected ? 'sel' : ''}" data-k="${k}">
-        ${premiere ? '<span class="cal-new">New<span class="long"><br>Season</span></span>' : ''}<span class="cal-num">${d.getDate()}</span>
-        <span class="cal-dots">${hasMovie ? '<i class="y"></i>' : ''}${hasTv ? '<i class="b"></i>' : ''}</span></button>`);
+        <span class="cal-num">${d.getDate()}</span>
+        <span class="cal-dots">${hasMovie ? '<i class="y"></i>' : ''}${premiere ? '<span class="cal-pill" title="Season premiere">NEW</span>' : hasTv ? '<i class="b"></i>' : ''}</span></button>`);
     }
     const sel = (byDay[st.selected] || []).sort((a, b) => a.sortTime - b.sortTime);
     const [sy, sm, sd] = st.selected.split('-').map(Number);
@@ -84,7 +84,7 @@ async function calendarInto(host) {
           <button class="cal-today" id="todayBtn">Today</button>
         </div>
         <div class="cal-nav"><button class="icon-btn" id="prevM">${icon('back', 22)}</button>
-          <span class="cal-legend"><i class="y"></i>Movies <i class="b"></i>TV</span>
+          <span class="cal-legend"><i class="y"></i>Movies <i class="b"></i>TV <span class="cal-pill">NEW</span>Premiere</span>
           <button class="icon-btn" id="nextM" style="transform:scaleX(-1)">${icon('back', 22)}</button></div>
         <div class="cal-wd">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((w) => `<span>${w}</span>`).join('')}</div>
         <div class="cal-grid" id="grid">${cells.join('')}</div>

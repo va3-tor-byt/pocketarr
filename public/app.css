@@ -341,8 +341,8 @@ body.drawer-open .drawer { transform: none; }
 
 /* ---------- universal calendar ---------- */
 .svc-calendar { --accent: #6fbf73; --accent-rgb: 111, 191, 115; }
-.cal-card { margin: 0 12px; padding: 18px 14px 14px; border-radius: 28px; background: linear-gradient(180deg, #2f3a33, #283029); }
-.cal-head { display: flex; align-items: center; gap: 8px; }
+.cal-card { margin: 0 8px; padding: 16px 10px 12px; border-radius: 28px; background: linear-gradient(180deg, #2f3a33, #283029); }
+.cal-head { display: flex; align-items: center; gap: 8px; padding: 0 4px; }
 .cal-head .grow { flex: 1; min-width: 0; }
 .cal-kicker { color: #8fd18f; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
 .cal-month { font-size: 24px; white-space: nowrap; font-weight: 800; letter-spacing: -.3px; }
@@ -353,19 +353,26 @@ body.drawer-open .drawer { transform: none; }
 .cal-legend i:nth-child(2) { margin-left: 10px; }
 i.y { background: #f5c542; } i.b { background: #35c5f4; }
 .cal-wd { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; color: #7fa57f; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
-.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; touch-action: pan-y; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; touch-action: pan-y; }
 .cal-day { position: relative; aspect-ratio: 1 / 1.05; border-radius: 12px; background: rgba(255,255,255,.07); border: 2px solid transparent; }
 .cal-day.out { background: rgba(255,255,255,.035); }
 .cal-day.out .cal-num { color: var(--dim); }
 .cal-day.today { background: #5f8a5c; }
 .cal-day.today .cal-num { color: #fff; font-weight: 800; }
 .cal-day.sel { border-color: #fff; }
-.cal-num { position: absolute; top: 5px; right: 7px; font-size: 14px; color: #b9bcc8; }
-.cal-new { position: absolute; bottom: 5px; right: 6px; color: #35c5f4; font-size: 10px; font-weight: 800; line-height: 1.1; text-align: left; }
-.cal-new .long { display: none; }
-@media (min-width: 480px) { .cal-new { top: 6px; left: 6px; bottom: auto; right: auto; } }
-@media (min-width: 480px) { .cal-new .long { display: inline; } .cal-day { aspect-ratio: 1 / .95; } }
-.cal-dots { position: absolute; bottom: 7px; left: 7px; display: flex; gap: 2px; }
+.cal-num { position: absolute; top: 5px; right: 6px; font-size: 14px; line-height: 1.2; color: #b9bcc8; }
+/* season premiere: a NEW pill in the dots row, in place of the blue TV dot */
+.cal-pill { display: inline-flex; align-items: center; height: 11px; padding: 0 3px; border-radius: 4px; background: #35c5f4; color: #0d2a36; font-size: 8px; font-weight: 800; letter-spacing: .3px; line-height: 1; }
+.cal-legend .cal-pill { margin-left: 10px; margin-right: 2px; }
+@media (max-width: 360px) {
+  .cal-day .cal-pill { font-size: 0; width: 9px; height: 9px; padding: 0; border-radius: 5px; box-shadow: 0 0 0 2px rgba(53,197,244,.4); }
+  .cal-day { aspect-ratio: 1 / 1.15; }
+  .cal-kicker { font-size: 13px; white-space: nowrap; }
+  .cal-month { font-size: 20px; }
+  .cal-today { height: 40px; padding: 0 14px; font-size: 15px; }
+}
+.cal-dots { position: absolute; bottom: 7px; left: 6px; display: flex; align-items: center; gap: 3px; }
+.cal-legend { flex-wrap: wrap; justify-content: center; }
 .cal-divider { height: 6px; border-radius: 3px; background: #2f3a33; margin: 16px 22px 10px; }
 .cal-ev { display: flex; align-items: center; gap: 16px; margin: 0 14px 10px; padding: 14px 16px 14px 14px; border-radius: 22px; background: #24313b; }
 .cal-ev.movie { background: #34302a; }
