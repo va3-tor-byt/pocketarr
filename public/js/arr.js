@@ -377,6 +377,7 @@ async function seriesDetail(id) {
     </div>
   </div>`);
   wireCommonDetail(svc, s, profiles, reload);
+  enrichDetail('tv', s);
 
   const v = viewEl();
   const putSeries = (patch) => arr(svc).put(`series/${s.id}`, { ...s, ...patch });
@@ -469,6 +470,7 @@ async function movieDetail(id) {
     </div>
   </div>`);
   wireCommonDetail(svc, m, profiles, reload);
+  enrichDetail('movie', m);
   $('#autoBtn').addEventListener('click', () => run('Searching…', () => arr(svc).command('MoviesSearch', { movieIds: [m.id] })));
   $('#manBtn').addEventListener('click', () => manualSearch(svc, `movieId=${m.id}`, m.title));
   $('#delFileBtn')?.addEventListener('click', async () => {

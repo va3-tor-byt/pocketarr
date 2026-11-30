@@ -438,3 +438,25 @@ i.y { background: #f5c542; } i.b { background: #35c5f4; }
 .sr-o { margin-top: 5px; color: var(--muted); font-size: 14px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .sr-recent { display: flex; align-items: center; gap: 14px; width: 100%; padding: 13px 20px; font-size: 17px; color: #d6d7de; text-align: left; }
 .sr-recent svg { color: var(--muted); }
+
+/* ---------- overview (preview) pages, people, cast, where to watch ---------- */
+.trailer-btn { position: absolute; z-index: 2; top: calc(var(--st) + 70px); left: 50%; transform: translateX(-50%); width: 76px; height: 76px; border-radius: 38px; border: 3px solid #fff; display: grid; place-items: center; background: rgba(0,0,0,.25); color: #fff; padding-left: 5px; }
+.hero:has(.trailer-btn) { padding-top: calc(var(--st) + 170px); }
+.cert { display: inline-block; border: 2px solid var(--muted); border-radius: 7px; padding: 0 6px; font-size: 14px; line-height: 20px; }
+.cast-row { gap: 14px; padding: 0 18px; }
+.cast { width: 86px; text-align: center; }
+.cast-pic { width: 76px; height: 76px; margin: 0 auto; border-radius: 38px; overflow: hidden; background: var(--card-2); display: grid; place-items: center; color: var(--muted); }
+.cast-pic img { width: 100%; height: 100%; object-fit: cover; }
+.cast-n { margin-top: 8px; font-size: 13px; font-weight: 700; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cast-c { margin-top: 2px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wtw-g { padding: 8px 0; }
+.wtw-l { color: var(--muted); font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 8px; }
+.wtw-logos { display: flex; flex-wrap: wrap; gap: 12px; }
+.wtw-p { width: 62px; text-align: center; }
+.wtw-p img { width: 52px; height: 52px; border-radius: 12px; display: block; margin: 0 auto 4px; }
+.wtw-p small { display: block; font-size: 11px; color: #c3c5cf; line-height: 1.2; }
+.sr-avatar { width: 62px; height: 62px; border-radius: 31px; overflow: hidden; flex: none; background: var(--bg-2); border: 2px solid var(--line); display: grid; place-items: center; color: #fff; position: relative; }
+.sr-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.person-hero { background: linear-gradient(180deg, rgba(76,175,80,.25), var(--bg)); }
+.person-pic { width: 128px; aspect-ratio: 2/3; border-radius: 16px; overflow: hidden; flex: none; background: var(--card); display: grid; place-items: center; color: var(--muted); box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+.person-pic img { width: 100%; height: 100%; object-fit: cover; }

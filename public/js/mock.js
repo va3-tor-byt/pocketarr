@@ -38,7 +38,7 @@ const Mock = (() => {
     const have = seasonsArr.reduce((a, s) => a + s.statistics.episodeFileCount, 0);
     const tot = seasonsArr.reduce((a, s) => a + s.statistics.episodeCount, 0);
     return {
-      id: sid, title, sortTitle: title.toLowerCase().replace(/^the /, ''), year, status, network, genres, overview,
+      id: sid, tvdbId: 70000 + sid, tmdbId: 80000 + sid, title, sortTitle: title.toLowerCase().replace(/^the /, ''), year, status, network, genres, overview,
       ratings: { value: rating, votes: Math.round(rand() * 20000) },
       monitored: i !== 10, added: isoAgo(i < 7 ? i * 3 + 1 : 30 + i * 9), runtime: [45, 50, 58, 60, 23, 42, 55, 48, 44, 30, 52, 50][i],
       airTime: '21:00', originalLanguage: { name: i === 4 ? 'Japanese' : 'English' }, seriesType: i === 4 ? 'anime' : 'standard',
@@ -75,7 +75,7 @@ const Mock = (() => {
     ['Velvet Static', 2021, 7.3, true, true, 'Music', 'Loud Records Films'], ['Paper Tigers', 2020, 6.6, true, true, 'Action', 'Golden Hill'],
   ];
   const movies = movieDefs.map(([title, year, rating, hasFile, isAvailable, genre, studio], i) => ({
-    id: 100 + i, title, sortTitle: title.toLowerCase(), year, hasFile, isAvailable, monitored: i !== 9, studio, genres: [genre],
+    id: 100 + i, tmdbId: 90000 + i, youTubeTrailerId: 'dQw4w9WgXcQ', title, sortTitle: title.toLowerCase(), year, hasFile, isAvailable, monitored: i !== 9, studio, genres: [genre],
     status: isAvailable ? 'released' : year >= 2026 ? 'announced' : 'inCinemas',
     ratings: { tmdb: { value: rating }, imdb: { value: Math.max(0, rating - 0.3) }, rottenTomatoes: { value: Math.round(rating * 10) } },
     added: isoAgo(i < 6 ? i * 2 + 1 : 25 + i * 11), runtime: 95 + i * 4, certification: 'PG-13', originalLanguage: { name: 'English' },
@@ -141,6 +141,20 @@ const Mock = (() => {
     ],
   });
 
+  function newTitle(svc, term, tmdbId = 12345, tvdbId = 54321) {
+    const base = { id: 0, title: term.replace(/\b\w/g, (c) => c.toUpperCase()), year: 2025, overview: 'A brand-new result from the metadata provider. Two strangers cross paths on a night that changes both of their lives.', images: [], genres: ['Drama', 'Mystery'], runtime: 105, originalLanguage: { name: 'English' } };
+    return svc === 'sonarr'
+      ? { ...base, tvdbId, network: 'Nova+', status: 'continuing', firstAired: isoAgo(400), statistics: { seasonCount: 2 }, seasons: [{ seasonNumber: 1 }, { seasonNumber: 2 }], ratings: { value: 7.8 } }
+      : { ...base, tmdbId, studio: 'Indie Co', certification: 'NR', youTubeTrailerId: 'dQw4w9WgXcQ', inCinemas: '2025-06-24T00:00:00Z', digitalRelease: null, physicalRelease: null,
+          ratings: { tmdb: { value: 7.6 }, imdb: { value: 7.7 }, metacritic: { value: 74 }, rottenTomatoes: { value: 86 } } };
+  }
+  const people = ['Mara Quinn', 'Theo Lindqvist', 'Aiko Brandt', 'Samuel Osei', 'June Halloway', 'Rafael Ortiz'];
+  const tmdbTitle = (tv) => ({
+    budget: tv ? 0 : 3000000, revenue: tv ? 0 : 2148548, overview: 'Overview from TMDB.', vote_average: 7.6,
+    'watch/providers': { results: { CA: { link: 'https://www.themoviedb.org/', flatrate: [{ provider_name: 'Crave' }, { provider_name: 'Prime Video' }], rent: [{ provider_name: 'Apple TV' }, { provider_name: 'Google Play' }], buy: [{ provider_name: 'Apple TV' }] } } },
+    [tv ? 'aggregate_credits' : 'credits']: { cast: people.map((name, i) => ({ id: 500 + i, name, character: ['Neil', 'Brian', 'Wendy', 'Coach', 'Avalyn', 'Deborah'][i] })) },
+    videos: { results: [{ site: 'YouTube', type: 'Trailer', key: 'dQw4w9WgXcQ' }] },
+  });
   const ok = (v) => Promise.resolve(JSON.parse(JSON.stringify(v)));
   const delay = (v, ms = 250) => new Promise((r) => setTimeout(() => r(JSON.parse(JSON.stringify(v))), ms));
 
@@ -196,11 +210,13 @@ const Mock = (() => {
         });
         return delay(out);
       }
+      if (r === 'movie/lookup/tmdb') { const t = +q.get('tmdbId'); return delay(movies.find((m) => m.tmdbId === t) || newTitle('radarr', 'Night Harbor', t)); }
+      if (r === 'series/lookup' && /^tvdb:/.test(q.get('term') || '')) { const t = +q.get('term').slice(5); return delay([series.find((x) => x.tvdbId === t) || newTitle('sonarr', 'The Signal Keepers', null, t)]); }
       if (r.endsWith('/lookup')) {
         const term = (q.get('term') || '').toLowerCase();
         const lib = svc === 'sonarr' ? series : movies;
         const found = lib.filter((x) => x.title.toLowerCase().includes(term));
-        const extra = [{ id: 0, title: `${q.get('term')} (2026)`, year: 2026, overview: 'A brand-new result from the metadata provider.', images: [], network: svc === 'sonarr' ? 'Nova+' : undefined, studio: svc === 'radarr' ? 'Indie Co' : undefined }];
+        const extra = [newTitle(svc, q.get('term'))];
         return delay([...found, ...extra], 500);
       }
       if (r === 'release') {
@@ -208,6 +224,26 @@ const Mock = (() => {
         return delay(releases(t || 'Release'), 1200);
       }
       return ok([]);
+    }
+    if ((m = p.match(/^\/api\/tmdb\/(.+)$/))) {
+      const t = m[1];
+      if (t === 'search/person') return delay({ results: people.filter((n) => n.toLowerCase().includes((q.get('query') || '').toLowerCase().slice(0, 3))).slice(0, 3).map((name, i) => ({ id: 500 + people.indexOf(name), name, known_for_department: 'Acting', popularity: 10, known_for: [{ title: movies[i].title }, { name: series[i].title }] })) });
+      if (/^movie\/\d+$/.test(t)) return delay(tmdbTitle(false));
+      if (/^tv\/\d+\/external_ids$/.test(t)) return ok({ tvdb_id: 54321 });
+      if (/^tv\/\d+$/.test(t)) return delay(tmdbTitle(true));
+      if (/^find\//.test(t)) return ok({ tv_results: [{ id: 777 }] });
+      if (/^person\/\d+$/.test(t)) {
+        const i = +t.split('/')[1] - 500;
+        return delay({ name: people[i] || 'Unknown', known_for_department: 'Acting', birthday: '1981-02-17', place_of_birth: 'Toronto, Ontario, Canada',
+          biography: 'An actor known for quiet, layered performances in independent film and prestige television. Started in theatre before moving to screen work.',
+          combined_credits: { cast: [
+            ...movies.slice(0, 5).map((mv, k) => ({ media_type: 'movie', id: mv.tmdbId, title: mv.title, release_date: `${mv.year}-01-01`, character: 'Lead', popularity: 20 - k })),
+            ...series.slice(0, 3).map((x, k) => ({ media_type: 'tv', id: x.tmdbId, name: x.title, first_air_date: `${x.year}-01-01`, character: 'Guest', popularity: 12 - k })),
+            { media_type: 'movie', id: 12345, title: 'Night Harbor', release_date: '2025-06-24', character: 'Neil', popularity: 9 },
+            { media_type: 'tv', id: 999, name: 'The Signal Keepers', first_air_date: '2024-03-01', character: 'Ray', popularity: 8 },
+          ] } });
+      }
+      return ok({});
     }
     if (p === '/api/qbit/sync/maindata') return ok({ torrents: torrents(), categories: { 'tv-sonarr': {}, radarr: {} }, server_state: { dl_info_speed: 7.1e6, up_info_speed: 442e3, free_space_on_disk: 3.2 * 1024 * GB } });
     if ((m = p.match(/^\/api\/tautulli\/(\w+)$/))) {
@@ -233,7 +269,7 @@ const Mock = (() => {
   }
 
   const config = {
-    authRequired: false, authed: true,
+    authRequired: false, authed: true, tmdb: { enabled: true, region: 'CA' },
     services: { sonarr: { enabled: true, webUrl: '' }, radarr: { enabled: true, webUrl: '' }, qbit: { enabled: true, webUrl: '' }, tautulli: { enabled: true, webUrl: '' } },
   };
   return { handle, config };

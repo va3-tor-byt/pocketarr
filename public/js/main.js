@@ -166,6 +166,7 @@ Routes.settings = () => {
       ${App.config.authRequired ? `<button class="action" id="logoutBtn"><span class="ico">${icon('logout', 26)}</span>Log out</button>` : ''}
       <button class="action" id="resetBtn"><span class="ico">${icon('refresh', 26)}</span>Reset app preferences</button>
     </div>
+    ${App.config.tmdb?.enabled ? `<p class="muted" style="text-align:center;font-size:12px;margin:0 30px 8px">This product uses the TMDB API but is not endorsed or certified by TMDB. Where to Watch region: ${esc(App.config.tmdb.region)}.</p>` : ''}
     <p class="muted" style="text-align:center;font-size:13px">Pocketarr ${esc(App.config.version || '')} ${DEMO ? '· demo mode' : ''}</p>
   </div>`);
   $('#startBtn').addEventListener('click', () => menu('Startup Service', startOpts.map((n) => ({

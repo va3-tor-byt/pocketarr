@@ -21,6 +21,9 @@ const services = {
   tautulli: { url: stripSlash(env('TAUTULLI_URL')), key: env('TAUTULLI_API_KEY'), web: stripSlash(env('TAUTULLI_WEB_URL')) },
   qbit: { url: stripSlash(env('QBIT_URL')), user: env('QBIT_USERNAME'), pass: env('QBIT_PASSWORD'), web: stripSlash(env('QBIT_WEB_URL')) },
 };
+const TMDB_KEY = env('TMDB_API_KEY');
+const TMDB_BASE = stripSlash(env('TMDB_BASE', 'https://api.themoviedb.org/3'));
+const TMDB_REGION = (env('TMDB_REGION', 'CA') || 'CA').toUpperCase();
 const enabled = (name) => {
   const s = services[name];
   if (!s.url) return false;
@@ -163,6 +166,19 @@ async function proxyQbit(req, res, subpath, search) {
   } catch (e) { upstreamError(res, 'qbittorrent', e); }
 }
 
+// ---------- TMDB (optional: people, cast, budget, where to watch) ----------
+const TMDB_ALLOWED = /^(search\/(person|multi|movie|tv)|movie\/\d+|tv\/\d+(\/external_ids)?|person\/\d+|find\/[\w-]+)$/;
+async function proxyTmdb(req, res, subpath, params) {
+  if (req.method !== 'GET' || !TMDB_ALLOWED.test(subpath)) return send(res, 400, { error: 'Unsupported TMDB request' });
+  const headers = { Accept: 'application/json' };
+  // v4 "read access tokens" are JWTs; v3 keys go in the query string
+  if (TMDB_KEY.startsWith('eyJ')) headers.Authorization = `Bearer ${TMDB_KEY}`; else params.set('api_key', TMDB_KEY);
+  try {
+    const r = await fetch(`${TMDB_BASE}/${subpath}?${params}`, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    await relay(res, r, { 'Cache-Control': r.ok ? 'private, max-age=3600' : 'no-store' }, 'tmdb');
+  } catch (e) { upstreamError(res, 'tmdb', e); }
+}
+
 // ---------- static ----------
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -233,6 +249,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/config') {
       return send(res, 200, {
         version: env('POCKETARR_VERSION', 'dev'),
+        tmdb: { enabled: !!TMDB_KEY, region: TMDB_REGION },
         authRequired: !!APP_PASSWORD,
         authed: isAuthed(req),
         services: Object.fromEntries(Object.keys(services).map((n) => [n, {
@@ -262,6 +279,10 @@ const server = http.createServer(async (req, res) => {
       if (!enabled('qbit')) return send(res, 404, { error: 'qbittorrent is not configured' });
       return proxyQbit(req, res, m[1], search);
     }
+    if ((m = p.match(/^\/api\/tmdb\/(.+)$/))) {
+      if (!TMDB_KEY) return send(res, 404, { error: 'TMDB is not configured' });
+      return proxyTmdb(req, res, m[1], new URLSearchParams(u.searchParams));
+    }
     if (isApi) return send(res, 404, { error: 'Unknown endpoint' });
 
     return serveStatic(req, res, p);
@@ -274,5 +295,6 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, () => {
   console.log(`Pocketarr ${env('POCKETARR_VERSION', 'dev')} listening on :${PORT}`);
   for (const n of Object.keys(services)) console.log(`  ${n.padEnd(9)} ${enabled(n) ? 'enabled → ' + services[n].url : 'not configured'}`);
+  console.log(`  tmdb      ${TMDB_KEY ? 'enabled (region ' + TMDB_REGION + ')' : 'not configured'}`);
   if (!APP_PASSWORD) console.log('  WARNING: APP_PASSWORD not set — anyone who can reach this port can control your stack.');
 });

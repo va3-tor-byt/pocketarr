@@ -17,5 +17,8 @@ services:
       QBIT_PASSWORD: ""
       TAUTULLI_URL: "http://192.168.1.10:8181"
       TAUTULLI_API_KEY: ""
+      # Optional: people search, cast, budget/revenue, Where to Watch
+      TMDB_API_KEY: ""
+      TMDB_REGION: "CA"
       # Optional: links used by "View on Web" (defaults to the URLs above)
       # SONARR_WEB_URL: "https://sonarr.example.com"

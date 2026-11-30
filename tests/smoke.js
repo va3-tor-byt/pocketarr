@@ -20,11 +20,12 @@ const servers = [
     });
   }).listen(19002),
   http.createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ response: { data: { u: req.url } } })); }).listen(19003),
+  http.createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ u: req.url, auth: req.headers.authorization || null })); }).listen(19004),
 ];
 
 const app = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
   env: { ...process.env, PORT: '19000', APP_PASSWORD: 'pw', SONARR_URL: 'http://127.0.0.1:19001', SONARR_API_KEY: 'skey',
-    QBIT_URL: 'http://127.0.0.1:19002', QBIT_USERNAME: 'a', QBIT_PASSWORD: 'b', TAUTULLI_URL: 'http://127.0.0.1:19003', TAUTULLI_API_KEY: 't' },
+    QBIT_URL: 'http://127.0.0.1:19002', QBIT_USERNAME: 'a', QBIT_PASSWORD: 'b', TAUTULLI_URL: 'http://127.0.0.1:19003', TAUTULLI_API_KEY: 't', TMDB_API_KEY: 'tk', TMDB_BASE: 'http://127.0.0.1:19004' },
   stdio: 'inherit',
 });
 
@@ -49,6 +50,10 @@ const go = (p, o = {}) => fetch(B + p, o);
   const t = await (await go('/api/tautulli/get_activity', h)).json();
   assert.match(t.response.data.u, /cmd=get_activity/);
   assert.equal((await go('/api/radarr/movie', h)).status, 404);
+  const tm = await (await go('/api/tmdb/search/person?query=bob', h)).json();
+  assert.equal(tm.u, '/search/person?query=bob&api_key=tk');
+  assert.equal((await go('/api/tmdb/account/123', h)).status, 400, 'TMDB path allow-list');
+  assert.ok(cfg.tmdb.enabled && cfg.tmdb.region === 'CA');
   assert.equal((await go('/sonarr/anything')).status, 200, 'SPA fallback');
   assert.equal((await go('/js/calendar.js')).status, 200);
   assert.equal((await go('/js/search.js')).status, 200);

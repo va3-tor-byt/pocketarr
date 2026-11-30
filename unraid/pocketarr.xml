@@ -27,6 +27,8 @@
   <Config Name="qBittorrent password" Target="QBIT_PASSWORD" Default="" Description="" Type="Variable" Display="always" Required="false" Mask="true"></Config>
   <Config Name="Tautulli URL" Target="TAUTULLI_URL" Default="" Description="e.g. http://192.168.1.10:8181" Type="Variable" Display="always" Required="false" Mask="false"></Config>
   <Config Name="Tautulli API key" Target="TAUTULLI_API_KEY" Default="" Description="Tautulli → Settings → Web Interface → API key" Type="Variable" Display="always" Required="false" Mask="true"></Config>
+  <Config Name="TMDB API key" Target="TMDB_API_KEY" Default="" Description="Optional. Adds people search, cast, budget/revenue and Where to Watch. A TMDB v3 API key or v4 read access token (themoviedb.org → Settings → API)" Type="Variable" Display="always" Required="false" Mask="true"></Config>
+  <Config Name="TMDB region" Target="TMDB_REGION" Default="CA" Description="Two-letter country code for Where to Watch (e.g. CA, US, GB)" Type="Variable" Display="advanced" Required="false" Mask="false">CA</Config>
   <Config Name="Sonarr web URL" Target="SONARR_WEB_URL" Default="" Description="Optional link for 'View on Web' (e.g. your VPN/proxy address)" Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
   <Config Name="Radarr web URL" Target="RADARR_WEB_URL" Default="" Description="Optional link for 'View on Web'" Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
 </Container>

@@ -8,7 +8,9 @@ A phone-first web dashboard for **Sonarr, Radarr, qBittorrent and Tautulli**, la
   - **Movies / TV Shows**: a swipeable banner of your newest titles, Recently Downloaded (episodes grouped by show), and what's airing or releasing soon
   - **Calendar**: see below
   - **Server**: Tautulli streams and weekly stats, plus active downloads (Unraid metrics are planned)
-- **Universal search**: one search bar for your library and for new movies and shows (via Sonarr/Radarr's TVDB and TMDB lookups). Tap a new result to add it, with recent searches remembered
+- **Universal search**: one search bar for your library, new movies and shows (via Sonarr/Radarr lookups) and, with a TMDB key, people. Recent searches are remembered
+- **Overview pages for new titles**: backdrop, trailer, ratings (TMDB, IMDb, Metacritic, Rotten Tomatoes), release dates and an *Add to Radarr / Sonarr* button. With a TMDB key: budget/revenue, Where to Watch and cast
+- **People pages** (TMDB): photo, biography and filmography, marking what's already in your library
 - **Universal Calendar**: month grid with movie and TV dots and *New Season* markers, plus the selected day's releases
 - **Sonarr / Radarr**: poster library with filters, sort and search; detail pages with per-season and per-episode monitoring; automatic and manual (interactive) search; delete files; queue; history; RSS sync / refresh / search-all-missing; health and disk space; add new series or movies
 - **qBittorrent**: live list with speeds, pause/resume, force start, recheck, category, delete (with or without files), add magnets
@@ -44,6 +46,8 @@ To update, use Unraid's normal **Check for Updates**, then **Apply update**. Eve
 | `RADARR_URL`, `RADARR_API_KEY` | |
 | `QBIT_URL`, `QBIT_USERNAME`, `QBIT_PASSWORD` | Leave the username blank if qBittorrent bypasses auth for Pocketarr's subnet. |
 | `TAUTULLI_URL`, `TAUTULLI_API_KEY` | |
+| `TMDB_API_KEY` (optional) | A TMDB v3 API key or v4 read access token. Turns on people search, cast, budget/revenue and Where to Watch. |
+| `TMDB_REGION` | Country for Where to Watch. Default `CA`. |
 | `*_WEB_URL` (optional) | The address "View on Web" opens, if it differs from the internal URL. |
 | `PORT` | Default `8484`. |
 
@@ -62,3 +66,5 @@ If a service has no URL, it's hidden from the app.
 - If qBittorrent says "Unauthorized" after login, turn off *Host header validation* in its Web UI settings, or add the container's IP to the whitelist.
 - Manual searches can take up to 3 minutes, because every indexer is queried.
 - Code layout: `server.js` (the proxy, no dependencies) and `public/` (plain JS, no build step). `public/js/arr.js` has the Sonarr and Radarr screens, and `calendar.js` the calendar. Run `npm test` for the smoke test.
+
+This product uses the TMDB API but is not endorsed or certified by TMDB. Where to Watch data is provided by JustWatch.
