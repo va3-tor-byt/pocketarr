@@ -289,7 +289,11 @@ function viewEl() { return $('#view').firstElementChild; } // fresh per render, 
 function loading(svc) { setScreen(svc, `<div class="screen no-nav"><div class="spinner"></div></div>`); }
 function errorBox(e) { return `<div class="err-box"><b>Something went wrong</b><br>${esc(e?.message || e)}</div>`; }
 
-async function route() {
+let lastRouted = null;
+async function route(force) {
+  // hashchange and popstate can both fire for one navigation; render once
+  if (force !== true && typeof force === 'object' && location.hash === lastRouted) return;
+  lastRouted = location.hash;
   clearTimers();
   closeDrawer();
   $$('.sheet-wrap').forEach((s) => s.remove());
@@ -306,5 +310,12 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('[data-menu]')) { openDrawer(); return; }
   if (e.target.closest('#scrim')) { closeDrawer(); return; }
   const back = e.target.closest('[data-back]');
-  if (back) { if (history.length > 1) history.back(); else location.hash = back.dataset.back || '#/'; }
+  if (back) {
+    const before = location.hash;
+    const fallback = back.dataset.back || '#/';
+    if (App.navCount > 0) history.back();
+    // if going back didn't change anything (opened directly, or the browser ignored it), go to the parent screen
+    setTimeout(() => { if (location.hash === before) location.hash = fallback; }, 350);
+    if (!(App.navCount > 0)) location.hash = fallback;
+  }
 });

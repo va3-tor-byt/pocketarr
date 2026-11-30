@@ -216,7 +216,18 @@ Routes.login = () => {
     setScreen('dashboard', `<div class="screen no-nav">${errorBox(`Can't reach the Pocketarr server: ${e.message}`)}</div>`);
     return;
   }
-  window.addEventListener('hashchange', route);
-  route();
+  // always have a hash, so going "back" to the first screen is a real hash change (iOS doesn't always fire hashchange for an empty fragment)
+  if (!location.hash || location.hash === '#') history.replaceState(null, '', `${location.pathname}${location.search}#/${App.prefs.startup || 'dashboard'}`);
+  let depth = history.state?.depth || 0;
+  if (history.state?.depth == null) history.replaceState({ depth }, '');
+  App.navCount = depth;
+  window.addEventListener('hashchange', (e) => {
+    const d = history.state?.depth;
+    if (d == null) { depth += 1; history.replaceState({ depth }, ''); } else depth = d;
+    App.navCount = depth;
+    route(e);
+  });
+  window.addEventListener('popstate', (e) => { depth = history.state?.depth || 0; App.navCount = depth; route(e); });
+  route(true);
   if (!DEMO && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 })();
