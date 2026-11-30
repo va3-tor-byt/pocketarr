@@ -51,6 +51,7 @@ const go = (p, o = {}) => fetch(B + p, o);
   assert.equal((await go('/api/radarr/movie', h)).status, 404);
   assert.equal((await go('/sonarr/anything')).status, 200, 'SPA fallback');
   assert.equal((await go('/js/calendar.js')).status, 200);
+  assert.equal((await go('/js/search.js')).status, 200);
   console.log('smoke test passed');
   process.exitCode = 0;
 })().catch((e) => { console.error(e); process.exitCode = 1; }).finally(() => { app.kill(); servers.forEach((x) => x.close()); });

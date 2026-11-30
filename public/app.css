@@ -419,3 +419,22 @@ i.y { background: #f5c542; } i.b { background: #35c5f4; }
 .rd-sub { margin: -4px 0 10px 12px; padding-left: 12px; border-left: 2px solid rgba(var(--accent-rgb), .4); }
 .rd-sub a { display: block; padding: 8px 0; }
 .svc-tag { display: inline-flex; }
+
+/* ---------- universal search ---------- */
+.dsearch span { flex: 1; min-width: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.search-screen { padding-top: var(--st); background: var(--bg); }
+.search-top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 6px; padding: 10px 8px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.search-top input { flex: 1; min-width: 0; background: none; border: 0; outline: none; font-size: 22px; caret-color: var(--green); }
+.search-top input::-webkit-search-cancel-button { display: none; }
+.sr-h { margin: 18px 18px 6px; color: var(--muted); font-size: 13px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; }
+.sr-row { display: flex; align-items: flex-start; gap: 16px; width: 100%; padding: 10px 16px; text-align: left; }
+.sr-row:active { background: rgba(255,255,255,.04); }
+.sr-row .thumb { width: 62px; border-radius: 10px; }
+.sr-noimg { display: grid; place-items: center; border: 2px solid var(--line); background: var(--bg-2); color: #fff; }
+.sr-row .grow { flex: 1; min-width: 0; padding-top: 6px; }
+.sr-t { font-size: 18px; font-weight: 700; line-height: 1.25; }
+.sr-y { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 3px; color: var(--accent); font-size: 16px; font-weight: 700; }
+.sr-kind { color: var(--muted); font-size: 13px; font-weight: 600; }
+.sr-o { margin-top: 5px; color: var(--muted); font-size: 14px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sr-recent { display: flex; align-items: center; gap: 14px; width: 100%; padding: 13px 20px; font-size: 17px; color: #d6d7de; text-align: left; }
+.sr-recent svg { color: var(--muted); }

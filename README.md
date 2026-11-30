@@ -8,6 +8,7 @@ A phone-first web dashboard for **Sonarr, Radarr, qBittorrent and Tautulli**, la
   - **Movies / TV Shows**: a swipeable banner of your newest titles, Recently Downloaded (episodes grouped by show), and what's airing or releasing soon
   - **Calendar**: see below
   - **Server**: Tautulli streams and weekly stats, plus active downloads (Unraid metrics are planned)
+- **Universal search**: one search bar for your library and for new movies and shows (via Sonarr/Radarr's TVDB and TMDB lookups). Tap a new result to add it, with recent searches remembered
 - **Universal Calendar**: month grid with movie and TV dots and *New Season* markers, plus the selected day's releases
 - **Sonarr / Radarr**: poster library with filters, sort and search; detail pages with per-season and per-episode monitoring; automatic and manual (interactive) search; delete files; queue; history; RSS sync / refresh / search-all-missing; health and disk space; add new series or movies
 - **qBittorrent**: live list with speeds, pause/resume, force start, recheck, category, delete (with or without files), add magnets

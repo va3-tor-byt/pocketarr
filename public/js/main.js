@@ -18,7 +18,7 @@ Routes.dashboard = async ([tabArg] = []) => {
 
   setScreen(accent, `<div class="screen">
     ${tab === 'calendar' ? '' : `<div class="row" style="margin:0 12px;gap:8px"><button class="icon-btn" data-menu>${icon('menu', 28)}</button>
-      <label class="dsearch">${icon('search', 22)}<input id="dq" type="search" placeholder="Search Movies, TV..." autocomplete="off"></label>
+      <a class="dsearch" href="#/search">${icon('search', 22)}<span>Search Movies, TV...</span></a>
       <a class="icon-btn" href="#/settings">${icon('settings', 24)}</a></div>`}
     <div id="d-search"></div>
     <div id="dbody"></div>
@@ -34,20 +34,6 @@ Routes.dashboard = async ([tabArg] = []) => {
 
   if (tab === 'calendar') return calendarInto(body);
 
-  // --- library search across Sonarr + Radarr
-  $('#dq').addEventListener('input', (e) => {
-    const q = e.target.value.trim().toLowerCase();
-    body.classList.toggle('hidden', !!q);
-    if (!q) { $('#d-search').innerHTML = ''; return; }
-    const hits = [
-      ...(App.cache.sonarr?.items || []).map((i) => ({ sv: 'sonarr', i })),
-      ...(App.cache.radarr?.items || []).map((i) => ({ sv: 'radarr', i })),
-    ].filter(({ i }) => i.title.toLowerCase().includes(q)).slice(0, 30);
-    $('#d-search').innerHTML = hits.length
-      ? `<div class="grid" style="--cols:${App.prefs.cols};margin-top:18px">${hits.map(({ sv, i }) => `<div class="svc-${sv}">${tileHTML(sv, i)}</div>`).join('')}</div>`
-      : `<div class="empty">Nothing in your library matches “${esc(q)}”.<br><br>
-          ${s.sonarr?.enabled ? '<a class="btn" href="#/sonarr/add">Add a series</a> ' : ''}${s.radarr?.enabled ? '<a class="btn" href="#/radarr/add">Add a movie</a>' : ''}</div>`;
-  });
   if (s.sonarr?.enabled) loadItems('sonarr').catch(() => {});
   if (s.radarr?.enabled) loadItems('radarr').catch(() => {});
 
