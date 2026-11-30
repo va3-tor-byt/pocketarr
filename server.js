@@ -169,17 +169,30 @@ const MIME = {
   '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
   '.ico': 'image/x-icon',
 };
+// Asset URLs in index.html get ?v=<version> so phones fetch fresh CSS/JS right after an update.
+const ASSET_VERSION = encodeURIComponent(env('POCKETARR_VERSION', '') && env('POCKETARR_VERSION') !== 'dev' ? env('POCKETARR_VERSION') : String(Date.now()));
+let indexHtml = null;
 function serveStatic(req, res, pathname) {
   let rel = decodeURIComponent(pathname);
   if (rel === '/' || !path.extname(rel)) rel = '/index.html'; // SPA fallback
   const file = path.normalize(path.join(PUBLIC_DIR, rel));
   if (!file.startsWith(PUBLIC_DIR)) return send(res, 403, 'Forbidden');
+  if (rel === '/index.html') {
+    if (!indexHtml) {
+      indexHtml = fs.readFileSync(file, 'utf8')
+        .replace(/(src|href)="(\/(?:js\/[\w-]+\.js|app\.css))"/g, `$1="$2?v=${ASSET_VERSION}"`);
+    }
+    res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache, no-store, must-revalidate' });
+    return res.end(indexHtml);
+  }
   fs.readFile(file, (err, data) => {
     if (err) return send(res, 404, 'Not found');
     const ext = path.extname(file);
+    const versioned = new URL(req.url, 'http://x').searchParams.get('v') === decodeURIComponent(ASSET_VERSION);
     res.writeHead(200, {
       'Content-Type': MIME[ext] || 'application/octet-stream',
-      'Cache-Control': ext === '.html' || file.endsWith('sw.js') ? 'no-cache' : 'public, max-age=3600',
+      // versioned assets never change; anything else must be revalidated
+      'Cache-Control': versioned ? 'public, max-age=31536000, immutable' : 'no-cache',
     });
     res.end(data);
   });
