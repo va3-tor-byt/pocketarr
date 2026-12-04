@@ -187,7 +187,7 @@ const Mock = (() => {
     }
     if (sub === 'draft/preview') return delay({ items: plItems().map((i) => ({ ...i, status: i.kind === 'wish' ? 'missing' : i.status })), sonarr: true, radarr: true, errors: [] }, 600);
     if (sub === 'drafts/create') return delay({ rule: plRules[0], event: { targets: [{ count: 4 }], wishlist: { requested: 5 } } }, 800);
-    if (/^rules\/\w+\/items$/.test(sub)) return delay({ items: plItems(), sonarr: true, radarr: true });
+    if (/^rules\/\w+\/items$/.test(sub)) return delay({ items: plItems(), sonarr: true, radarr: true, library_at: Date.now() / 1000 - 120 });
     if (/^rules\/\w+\/items\/toggle$/.test(sub)) { const it = plItems(); const t = it.find((i) => i.key === body?.key); if (t) t.checked = !!body.on; return delay({ items: it }); }
     if (/^rules\/\w+\/sync$/.test(sub)) return ok(method === 'GET' ? { state: 'idle', pending: 2, exists: true } : { state: 'syncing' });
     if (/^rules\/\w+\/merge$/.test(sub)) return delay({ event: { wishlist: { requested: 2 } } });

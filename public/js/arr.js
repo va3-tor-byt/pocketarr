@@ -49,12 +49,20 @@ function arrRoute(svc, [page, id]) {
   }
 }
 
+// Last known library from this device (instant), or undefined
+async function peekItems(svc) {
+  const c = App.cache[svc] || (App.cache[svc] = {});
+  if (!c.items) { const hit = await cacheGet(`items:${svc}`); if (hit && !c.items) { c.items = hit; c.itemsAt = 0; } }
+  return c.items;
+}
 async function loadItems(svc, force) {
   const c = App.cache[svc] || (App.cache[svc] = {});
   if (!force && c.items && Date.now() - c.itemsAt < 60000) return c.items;
-  c.items = await arr(svc).get(ARR[svc].list);
-  c.itemsAt = Date.now();
-  return c.items;
+  if (!c.loading) {
+    c.loading = arr(svc).get(ARR[svc].list).then((v) => { c.items = v; c.itemsAt = Date.now(); cacheSet(`items:${svc}`, v); return v; })
+      .finally(() => { c.loading = null; });
+  }
+  return c.loading;
 }
 async function loadProfiles(svc) {
   const c = App.cache[svc] || (App.cache[svc] = {});
@@ -164,8 +172,8 @@ async function arrLibrary(svc) {
   });
 
   try {
-    if (App.cache[svc].items) draw();
-    await loadItems(svc, !!App.cache[svc].items);
+    if (await peekItems(svc)) draw();
+    await loadItems(svc, true);
     draw();
   } catch (e) { $('#lib').innerHTML = errorBox(e); }
 }
@@ -311,12 +319,19 @@ function wireCommonDetail(svc, it, profiles, reload) {
 const kv = (ic, k, v) => `<div class="kv"><span class="ico">${icon(ic, 24)}</span><span class="k">${esc(k)}</span><span class="v">${v}</span></div>`;
 
 /* ---------- series detail ---------- */
-async function seriesDetail(id) {
+async function seriesDetail(id, fresh) {
+  const fetcher = async () => {
+    const [s, eps, profiles] = await Promise.all([arr('sonarr').get(`series/${id}`), arr('sonarr').get(`episode?seriesId=${id}`), loadProfiles('sonarr')]);
+    return { s, eps, profiles };
+  };
+  if (fresh) { const d = await fetcher(); cacheSet(`series:${id}`, d); return renderSeries(id, d); }
+  return swr(`series:${id}`, fetcher, (d) => renderSeries(id, d), { spinner: 'sonarr' });
+}
+function renderSeries(id, { s, eps, profiles }) {
   const svc = 'sonarr';
-  loading(svc);
-  const [s, eps, profiles] = await Promise.all([arr(svc).get(`series/${id}`), arr(svc).get(`episode?seriesId=${id}`), loadProfiles(svc)]);
+  App.cache[svc] = App.cache[svc] || {};
   const open = App.cache[svc].openSeason ?? null;
-  const reload = () => seriesDetail(id);
+  const reload = () => seriesDetail(id, true);
   const st = s.statistics || {};
   const seasons = (s.seasons || []).slice().sort((a, b) => (a.seasonNumber === 0) - (b.seasonNumber === 0) || b.seasonNumber - a.seasonNumber);
   const r = s.ratings?.value;
@@ -388,11 +403,11 @@ async function seriesDetail(id) {
     if ((b = t('[data-sopen]'))) {
       const n = +b.dataset.sopen;
       App.cache[svc].openSeason = open === n ? null : n;
-      const y = window.scrollY; seriesDetail(id).then(() => window.scrollTo(0, y));
+      const y = window.scrollY; renderSeries(id, { s, eps, profiles }); window.scrollTo(0, y);
     } else if ((b = t('[data-smon]'))) {
       const n = +b.dataset.smon;
       const seasons2 = s.seasons.map((x) => (x.seasonNumber === n ? { ...x, monitored: !x.monitored } : x));
-      run(null, async () => { await putSeries({ seasons: seasons2 }); const y = window.scrollY; await seriesDetail(id); window.scrollTo(0, y); });
+      run(null, async () => { await putSeries({ seasons: seasons2 }); const y = window.scrollY; await seriesDetail(id, true); window.scrollTo(0, y); });
     } else if ((b = t('[data-smore]'))) {
       const n = +b.dataset.smore;
       const se = s.seasons.find((x) => x.seasonNumber === n);
@@ -407,13 +422,13 @@ async function seriesDetail(id) {
           run('Episode files deleted', async () => {
             const files = (await arr(svc).get(`episodefile?seriesId=${s.id}`)).filter((f) => f.seasonNumber === n);
             if (files.length) await arr(svc).del('episodefile/bulk', { episodeFileIds: files.map((f) => f.id) });
-            seriesDetail(id);
+            seriesDetail(id, true);
           });
         } },
       ]);
     } else if ((b = t('[data-epmon]'))) {
       const ep = eps.find((x) => x.id === +b.dataset.epmon);
-      run(null, async () => { await arr(svc).put('episode/monitor', { episodeIds: [ep.id], monitored: !ep.monitored }); const y = window.scrollY; await seriesDetail(id); window.scrollTo(0, y); });
+      run(null, async () => { await arr(svc).put('episode/monitor', { episodeIds: [ep.id], monitored: !ep.monitored }); const y = window.scrollY; await seriesDetail(id, true); window.scrollTo(0, y); });
     } else if ((b = t('[data-epmore]'))) {
       const ep = eps.find((x) => x.id === +b.dataset.epmore);
       const code = epCode(ep.seasonNumber, ep.episodeNumber);
@@ -422,7 +437,7 @@ async function seriesDetail(id) {
         { icon: 'userSearch', label: 'Manual Search', onClick: () => manualSearch(svc, `episodeId=${ep.id}`, `${s.title} ${code}`) },
         ...(ep.hasFile ? [{ icon: 'trash', label: 'Delete Episode File', danger: true, onClick: async () => {
           if (!(await confirmSheet('Delete file?', `${s.title} ${code}`, 'Delete', true))) return;
-          run('File deleted', async () => { await arr(svc).del(`episodefile/${ep.episodeFileId}`); seriesDetail(id); });
+          run('File deleted', async () => { await arr(svc).del(`episodefile/${ep.episodeFileId}`); seriesDetail(id, true); });
         } }] : []),
       ], ep.overview || undefined);
     }
@@ -430,11 +445,17 @@ async function seriesDetail(id) {
 }
 
 /* ---------- movie detail ---------- */
-async function movieDetail(id) {
+async function movieDetail(id, fresh) {
+  const fetcher = async () => {
+    const [m, profiles] = await Promise.all([arr('radarr').get(`movie/${id}`), loadProfiles('radarr')]);
+    return { m, profiles };
+  };
+  if (fresh) { const d = await fetcher(); cacheSet(`movie:${id}`, d); return renderMovie(id, d); }
+  return swr(`movie:${id}`, fetcher, (d) => renderMovie(id, d), { spinner: 'radarr' });
+}
+function renderMovie(id, { m, profiles }) {
   const svc = 'radarr';
-  loading(svc);
-  const [m, profiles] = await Promise.all([arr(svc).get(`movie/${id}`), loadProfiles(svc)]);
-  const reload = () => movieDetail(id);
+  const reload = () => movieDetail(id, true);
   const r = m.ratings || {};
   const f = m.movieFile;
   const status = m.status === 'released' ? 'Released' : m.status === 'inCinemas' ? 'In Cinemas' : m.status === 'announced' ? 'Announced' : (m.status || 'TBA');
@@ -489,9 +510,11 @@ async function arrQueue(svc) {
   wireNav(svc);
   $('#rssBtn').addEventListener('click', () => run('RSS sync started', () => arr(svc).command('RssSync')));
   let records = [];
-  const draw = async () => {
+  const draw = async (cachedData) => {
     try {
-      const [data, plmap] = await Promise.all([arr(svc).get(`queue?page=1&pageSize=200&${ARR[svc].queueInclude}`), typeof playlistarrQueueIndex === 'function' ? playlistarrQueueIndex() : null]);
+      const data = cachedData || await arr(svc).get(`queue?page=1&pageSize=200&${ARR[svc].queueInclude}`);
+      if (!cachedData) cacheSet(`queue:${svc}`, data);
+      const plmap = typeof playlistarrQueueIndexNow === 'function' ? playlistarrQueueIndexNow() : null;
       records = data.records || [];
       App.cache[svc].queueCount = data.totalRecords ?? records.length;
       const box = $('#q');
@@ -525,8 +548,10 @@ async function arrQueue(svc) {
       { icon: 'close', label: 'Remove, keep in client', onClick: () => run('Removed', async () => { await arr(svc).del(`queue/${r.id}?removeFromClient=false&blocklist=false`); draw(); }) },
     ]);
   });
+  const cached = await cacheGet(`queue:${svc}`);
+  if (cached) await draw(cached);
   await draw();
-  poll(draw, 5000);
+  poll(() => draw(), 5000);
 }
 
 /* ---------- history ---------- */
@@ -548,9 +573,10 @@ async function arrHistory(svc) {
     <div id="h" style="margin-top:14px"><div class="spinner"></div></div></div>${bottomNav(svc, arrTabs(svc), 'history', true)}`);
   wireNav(svc);
   let page = 1, all = [];
-  const load = async () => {
-    const data = await arr(svc).get(`history?page=${page}&pageSize=40&sortKey=date&sortDirection=descending&${ARR[svc].historyInclude}`);
-    all = all.concat(data.records || []);
+  const load = async (cachedFirst) => {
+    const data = cachedFirst || await arr(svc).get(`history?page=${page}&pageSize=40&sortKey=date&sortDirection=descending&${ARR[svc].historyInclude}`);
+    if (page === 1 && !cachedFirst) { cacheSet(`history:${svc}`, data); all = []; }
+    all = page === 1 ? (data.records || []) : all.concat(data.records || []);
     const more = data.totalRecords > all.length;
     const box = $('#h');
     if (!box) return;
@@ -566,7 +592,9 @@ async function arrHistory(svc) {
     }).join('')}</div>${more ? '<div style="padding:0 14px"><button class="btn block" id="moreBtn">Load more</button></div>' : ''}`;
     $('#moreBtn')?.addEventListener('click', (e) => { e.target.disabled = true; page++; load().catch(toastErr); });
   };
-  try { await load(); } catch (e) { $('#h').innerHTML = errorBox(e); }
+  const cached = await cacheGet(`history:${svc}`);
+  if (cached) await load(cached);
+  try { await load(); } catch (e) { if (!cached && $('#h')) $('#h').innerHTML = errorBox(e); }
 }
 
 /* ---------- server ---------- */
@@ -582,6 +610,7 @@ function arrStatsHTML(svc, items) {
 }
 async function arrServer(svc) {
   const cfg = ARR[svc];
+  await peekItems(svc);
   setScreen(svc, `<div class="screen">
     <div class="topbar sticky"><button class="icon-btn" data-menu>${icon('menu', 28)}</button><span id="stats" style="flex:1;display:flex">${arrStatsHTML(svc, App.cache[svc].items)}</span></div>
     <div class="server-hero"><div class="logo">${icon(cfg.icon, 48)}</div><h2>${cfg.name}</h2><p id="ver">&nbsp;</p></div>

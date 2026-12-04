@@ -43,6 +43,57 @@ const arr = (svc) => ({
 });
 const tautulli = (cmd, params = {}) => api(`/api/tautulli/${cmd}?${new URLSearchParams(params)}`).then((r) => r?.response?.data ?? r);
 
+/* ---------- local cache: show the last known data instantly, refresh in the background ---------- */
+const idb = (() => {
+  let opening = null;
+  const open = () => opening || (opening = new Promise((res) => {
+    try {
+      const r = indexedDB.open('pocketarr', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('c');
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => res(null);
+      r.onblocked = () => res(null);
+    } catch { res(null); }
+  }));
+  const tx = (mode, fn) => open().then((db) => new Promise((res) => {
+    if (!db) return res(undefined);
+    try { const st = db.transaction('c', mode).objectStore('c'); const q = fn(st); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); } catch { res(undefined); }
+  }));
+  return { get: (k) => tx('readonly', (st) => st.get(k)), set: (k, v) => tx('readwrite', (st) => st.put(v, k)), clear: () => tx('readwrite', (st) => st.clear()) };
+})();
+const memCache = new Map();
+const ckey = (k) => (DEMO ? 'demo:' : '') + k;
+async function cacheGet(key) {
+  const k = ckey(key);
+  if (memCache.has(k)) return memCache.get(k);
+  const v = await idb.get(k);
+  if (v !== undefined) memCache.set(k, v);
+  return v;
+}
+function cacheSet(key, v) { const k = ckey(key); memCache.set(k, v); idb.set(k, v); }
+function cacheClear() { memCache.clear(); return idb.clear(); }
+App.routeSeq = 0;
+// Draw cached data right away (if any), then fetch, store and redraw only if it changed.
+// Rendering stops if the person has moved to another screen meanwhile.
+async function swr(key, fetcher, render, { spinner } = {}) {
+  const seq = App.routeSeq;
+  const old = await cacheGet(key);
+  let shown = false;
+  if (old !== undefined && seq === App.routeSeq) {
+    try { await render(old, true); shown = true; } catch (e) { console.warn('cached render failed', e); }
+  } else if (spinner && seq === App.routeSeq) loading(spinner);
+  let fresh;
+  try { fresh = await fetcher(); } catch (e) { if (shown) { console.warn(e); return old; } throw e; }
+  cacheSet(key, fresh);
+  if (seq !== App.routeSeq) return fresh;
+  if (!shown || JSON.stringify(old) !== JSON.stringify(fresh)) {
+    const y = window.scrollY;
+    await render(fresh, false);
+    if (shown) window.scrollTo(0, y);
+  }
+  return fresh;
+}
+
 /* ---------- formatting ---------- */
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function fmtBytes(b, dp = 1) {
@@ -298,6 +349,7 @@ async function route(force) {
   // hashchange and popstate can both fire for one navigation; render once
   if (force !== true && typeof force === 'object' && location.hash === lastRouted) return;
   lastRouted = location.hash;
+  App.routeSeq += 1;
   clearTimers();
   closeDrawer();
   $$('.sheet-wrap').forEach((s) => s.remove());

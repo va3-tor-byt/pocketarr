@@ -47,17 +47,27 @@ Routes.dashboard = async ([tabArg] = []) => {
   if (tab === 'tv' || tab === 'movies') {
     const sv = tab === 'tv' ? 'sonarr' : 'radarr';
     const heroEl = slot(), recentEl = slot(), nextEl = slot();
+    const heroIds = (items) => items.filter((i) => i.added).sort((a, b) => new Date(b.added) - new Date(a.added)).slice(0, 10).map((i) => i.id).join();
     await Promise.allSettled([
-      loadItems(sv).then((items) => heroCarousel(heroEl, sv, items)),
+      (async () => {
+        const seq = App.routeSeq;
+        const cached = await peekItems(sv);
+        if (cached) heroCarousel(heroEl, sv, cached);
+        const before = cached ? heroIds(cached) : '';
+        const items = await loadItems(sv, true);
+        if (seq === App.routeSeq && heroIds(items) !== before) heroCarousel(heroEl, sv, items);
+      })(),
       recentCard(sv, recentEl),
       (async () => {
         const start = new Date(); start.setHours(0, 0, 0, 0);
         const end = new Date(start.getTime() + (sv === 'sonarr' ? 8 : 60) * 86400000);
-        const ev = (await loadCalendar(start, end)).filter((e) => e.kind === (sv === 'sonarr' ? 'tv' : 'movie') && e.when >= start).sort((a, b) => a.sortTime - b.sortTime).slice(0, 20);
-        if (!ev.length) return;
+        await swr(`next:${sv}:${start.toDateString()}`, () => loadCalendar(start, end), (all) => {
+        const ev = all.filter((e) => e.kind === (sv === 'sonarr' ? 'tv' : 'movie') && new Date(e.when) >= start).sort((a, b) => a.sortTime - b.sortTime).slice(0, 20);
+        if (!ev.length) { nextEl.innerHTML = ''; return; }
         section(nextEl, sv === 'sonarr' ? 'Airing This Week' : 'Coming Soon', sv === 'sonarr' ? '#35c5f4' : '#ffc230', '#/dashboard/calendar', `<div class="hscroll">${ev.map((e) => `<a class="tile" href="${e.href}">
           ${posterHTML(e.img, e.title, `<span class="date-chip">${esc(e.kind === 'tv' ? inFuture(e.when) : fmtDate(e.when, { weekday: 'short', month: 'short', day: 'numeric' }))}</span>`)}
           <div class="t">${esc(e.title)}</div><div class="s">${esc(e.kind === 'tv' ? e.sub.split('  •')[0] : e.sub)}</div></a>`).join('')}</div>`);
+        });
       })(),
     ]);
     if (!body.textContent.trim()) body.innerHTML = `<div class="empty">${icon(sv === 'sonarr' ? 'tv' : 'film', 48, 1.5)}Nothing to show yet.</div>`;
@@ -121,7 +131,11 @@ function heroCarousel(el, sv, items) {
 // "Recently Downloaded" from history imports, grouped by series
 async function recentCard(sv, el) {
   const isTv = sv === 'sonarr';
-  const h = await arr(sv).get(`history?page=1&pageSize=60&sortKey=date&sortDirection=descending&eventType=3&${ARR[sv].historyInclude}`);
+  return swr(`recent:${sv}`, () => arr(sv).get(`history?page=1&pageSize=60&sortKey=date&sortDirection=descending&eventType=3&${ARR[sv].historyInclude}`),
+    (h) => drawRecentCard(sv, el, h));
+}
+function drawRecentCard(sv, el, h) {
+  const isTv = sv === 'sonarr';
   const recs = (h.records || []).filter((r) => /Imported$/.test(r.eventType));
   const groups = [];
   for (const r of recs) {
@@ -142,12 +156,12 @@ async function recentCard(sv, el) {
          <div class="rd-sub hidden" data-sub="${gi}">${g.items.map((r) => `<a href="#/${sv}/${ARR[sv].item}/${g.media.id}"><div class="rs" style="color:#fff">${esc(line(r))}</div>${extra(r)}</a>`).join('')}</div>`
       : `<a class="rd-item" href="#/${sv}/${ARR[sv].item}/${g.media.id}">${wide(g.media)}<div class="rinfo"><div class="rt">${esc(g.media.title)}</div><div class="rs">${esc(line(g.items[0]))}</div>${extra(g.items[0])}</div></a>`).join('')}
   </div>`;
-  el.addEventListener('click', (e) => {
+  el.onclick = (e) => {
     const b = e.target.closest('button[data-g]');
     if (!b) return;
     b.classList.toggle('open');
     $(`[data-sub="${b.dataset.g}"]`, el).classList.toggle('hidden');
-  });
+  };
 }
 
 Routes.settings = () => {
@@ -177,8 +191,8 @@ Routes.settings = () => {
   $('#colsBtn').addEventListener('click', () => menu('Poster columns', [2, 3, 4].map((n) => ({
     label: `${n} columns`, checked: p.cols === n, onClick: () => { p.cols = n; savePrefs(); Routes.settings(); },
   }))));
-  $('#logoutBtn')?.addEventListener('click', async () => { await api('/api/logout'); App.config.authed = false; location.hash = '#/login'; });
-  $('#resetBtn').addEventListener('click', () => { localStorage.removeItem('pocketarr.prefs'); location.reload(); });
+  $('#logoutBtn')?.addEventListener('click', async () => { await api('/api/logout'); await cacheClear(); App.config.authed = false; location.hash = '#/login'; });
+  $('#resetBtn').addEventListener('click', async () => { localStorage.removeItem('pocketarr.prefs'); await cacheClear(); location.reload(); });
 };
 
 Routes.login = () => {

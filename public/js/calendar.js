@@ -112,14 +112,19 @@ async function calendarInto(host) {
     g.addEventListener('touchend', (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 60) shift(dx < 0 ? 1 : -1); });
   };
   const shift = (n) => { st.month = new Date(st.month.getFullYear(), st.month.getMonth() + n, 1); st.selected = dayKey(st.month); load(); };
+  let loadTok = 0;
   const load = async () => {
     const m = st.month;
     const first = new Date(m.getFullYear(), m.getMonth(), 1);
     const start = new Date(first); start.setDate(1 - first.getDay());
     const end = new Date(start); end.setDate(start.getDate() + 42); end.setMilliseconds(-1);
-    draw();
-    try { events = await loadCalendar(start, end); } catch (e) { toastErr(e); }
-    draw();
+    const key = `cal:${start.toDateString()}`;
+    const tok = ++loadTok;
+    events = [];
+    if (!(await cacheGet(key))) draw();
+    try {
+      await swr(key, () => loadCalendar(start, end), (ev) => { if (tok !== loadTok) return; events = ev.map((e) => ({ ...e, when: new Date(e.when) })); draw(); });
+    } catch (e) { toastErr(e); }
   };
   await load();
 }

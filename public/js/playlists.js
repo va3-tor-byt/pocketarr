@@ -129,11 +129,7 @@ async function playlistsInto(host) {
   const box = bindAsk('plask', async (q) => { PLS.prompt = q; plOpenReview(await pla('ask', { method: 'POST', body: { prompt: q } })); });
   $$('.pl-examples .chip-btn').forEach((b) => b.addEventListener('click', () => { box.set(b.textContent); $('#plask').requestSubmit(); }));
   pla('status').then((st) => { const el = $('#plmode'); if (el) el.innerHTML = st.ok ? (st.claude ? `${icon('sparkles', 14)} Smart mode with Claude` : 'Basic mode · add a Claude key in Playlistarr for smarter requests') : `${icon('alert', 14)} Playlistarr can't reach Plex: ${esc(st.error || '')}`; }).catch(() => {});
-  try {
-    const rules = await pla('rules');
-    const el = $('#plist');
-    if (!el) return;
-    el.innerHTML = rules.length ? `<div class="card" style="padding:4px 16px">${rules.map((r) => {
+  const listHTML = (rules) => rules.length ? `<div class="card" style="padding:4px 16px">${rules.map((r) => {
       const wc = r.wish_counts || {};
       const coming = (wc.queued || 0) + (wc.searching || 0) + (wc.downloading || 0) + (wc.downloaded || 0) + (wc.pack || 0);
       const fresh = (wc.pending || 0) + (wc.wanted || 0);
@@ -147,7 +143,18 @@ async function playlistsInto(host) {
         <div class="grow"><div class="l1">${esc(r.playlist_title)}</div><div class="l2">${esc(plContents(r))}</div><div class="pl-tags">${tags.join('')}</div></div>
         <span class="chev">${icon('chevRight', 20)}</span></a>`;
     }).join('')}</div>` : `<div class="empty" style="padding:30px">Your playlists will show up here.</div>`;
+  try {
+    const seq = App.routeSeq;
+    const rules = await swr('pl-rules', () => pla('rules'), (r) => { const el = $('#plist'); if (el) el.innerHTML = listHTML(r); });
+    plPrefetch(rules, seq);
   } catch (e) { const el = $('#plist'); if (el) el.innerHTML = errorBox(e); }
+}
+// Load every playlist's items in the background so opening one is instant
+async function plPrefetch(rules, seq) {
+  for (const r of (rules || []).slice(0, 12)) {
+    if (seq !== App.routeSeq) return;
+    try { cacheSet(`pl-items:${r.id}`, await pla(`rules/${r.id}/items`)); } catch { return; }
+  }
 }
 Routes.playlists = async ([page, id] = []) => {
   if (page === 'new') return plReview();
@@ -242,8 +249,13 @@ async function plCreate(e) {
 
 /* ---------- one playlist ---------- */
 async function plPage(id) {
-  loading('playlists');
-  const rule = (await pla('rules')).find((r) => r.id === id);
+  let rule = ((await cacheGet('pl-rules')) || []).find((r) => r.id === id);
+  if (!rule) {
+    loading('playlists');
+    const rules = await pla('rules');
+    cacheSet('pl-rules', rules);
+    rule = rules.find((r) => r.id === id);
+  }
   if (!rule) { toast('That playlist no longer exists', true); location.hash = '#/playlists'; return; }
   const web = App.config.services.playlistarr.webUrl;
   setScreen('playlists', `<div class="screen no-nav pl-screen">
@@ -264,6 +276,10 @@ async function plPage(id) {
       toast([w.requested ? `Grabbing ${w.requested}` : 'Up to date', w.pending ? `${w.pending} new to review` : ''].filter(Boolean).join(' · '));
       plPage(id);
     }) },
+    { icon: 'server', label: 'Refresh from Plex', onClick: () => run('Re-reading your Plex libraries…', async () => {
+      await pla('library/refresh', { method: 'POST' });
+      setTimeout(() => { if ($('#p_items')) plLoadItems(rule).then(() => plSync(rule.id)); }, 3000);
+    }) },
     { icon: 'edit', label: 'Rename', onClick: () => sheet(`<h2>Rename</h2><div class="field"><input id="rn" value="${esc(rule.playlist_title)}"></div><button class="btn solid block" id="rn_go">Save</button>`, (el, close) => {
       $('#rn_go', el).addEventListener('click', () => run('Renamed', async () => {
         const t = $('#rn', el).value.trim(); if (!t) return;
@@ -276,21 +292,26 @@ async function plPage(id) {
       run('Deleted', async () => { await pla(`rules/${rule.id}`, { method: 'DELETE' }); location.hash = '#/playlists'; });
     } },
   ]));
+  // items first (from this device instantly if seen before), then the Plex check, so they don't compete
+  try {
+    await swr(`pl-items:${rule.id}`, () => pla(`rules/${rule.id}/items`), (r) => plDrawItems(rule, r.items, { sonarr: r.sonarr, radarr: r.radarr }, r.library_at));
+  } catch (e) { if ($('#p_items')) $('#p_items').innerHTML = errorBox(e); }
   plSync(rule.id);
-  await plLoadItems(rule);
   poll(() => plLoadItems(rule, true), 20000);
 }
 async function plLoadItems(rule, quiet) {
   let r;
   try { r = await pla(`rules/${rule.id}/items`); } catch (e) { if (!quiet && $('#p_items')) $('#p_items').innerHTML = errorBox(e); return; }
+  cacheSet(`pl-items:${rule.id}`, r);
   if (!$('#p_items')) return;
-  plDrawItems(rule, r.items, { sonarr: r.sonarr, radarr: r.radarr });
+  plDrawItems(rule, r.items, { sonarr: r.sonarr, radarr: r.radarr }, r.library_at);
 }
-function plDrawItems(rule, items, arrs) {
+function plDrawItems(rule, items, arrs, libraryAt) {
   const fresh = items.filter((i) => i.status === 'new'), rest = items.filter((i) => i.status !== 'new');
   const s = plLocalSummary(items);
   const el = $('#p_items');
   el.innerHTML = `${plStats({ ...s, to_grab: fresh.length }, 'rule')}
+    ${libraryAt ? `<div class="muted" style="font-size:12px;margin:-4px 18px 6px;text-align:right">Library checked ${ago(libraryAt)}</div>` : ''}
     ${fresh.length ? `<div class="card row" style="border:1px solid rgba(var(--accent-rgb),.4);gap:10px"><span style="color:var(--accent)">${icon('sparkles', 20)}</span>
       <span style="flex:1"><b>${fresh.length} new match${fresh.length === 1 ? '' : 'es'}</b> since you set this up.</span>
       <button class="btn xs solid" id="p_graball">${icon('download', 14)} Grab all</button></div>${plItemList(fresh, 'rule', arrs, rule)}` : ''}
@@ -316,7 +337,8 @@ function plDrawItems(rule, items, arrs) {
     cb.disabled = true; cb.innerHTML = '<span class="spinner sm"></span>';
     try {
       const r = await pla(`rules/${rule.id}/items/toggle`, { method: 'POST', body: { kind: it.kind, key: it.key, on: !it.checked } });
-      plDrawItems(rule, r.items, arrs); plSync(rule.id);
+      cacheSet(`pl-items:${rule.id}`, { items: r.items, ...arrs, library_at: libraryAt });
+      plDrawItems(rule, r.items, arrs, libraryAt); plSync(rule.id);
     } catch (err) { toastErr(err); plDrawItems(rule, items, arrs); }
   };
   $('#p_graball')?.addEventListener('click', (e) => run(null, async () => {
@@ -421,6 +443,12 @@ async function playlistarrQueueIndex() {
     plWishCache = { at: Date.now(), map };
     return map;
   } catch { return null; }
+}
+// Non-blocking: returns what we have now and refreshes in the background (next redraw picks it up)
+function playlistarrQueueIndexNow() {
+  if (!plOn()) return null;
+  if (!plWishCache.map || Date.now() - plWishCache.at > 30000) playlistarrQueueIndex();
+  return plWishCache.map;
 }
 function playlistarrLabel(map, rec) {
   if (!map) return '';
