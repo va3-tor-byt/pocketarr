@@ -5,19 +5,20 @@ const DASH_TABS = [
   { id: 'movies', label: 'Movies', icon: 'film', svc: 'radarr' },
   { id: 'tv', label: 'TV Shows', icon: 'tv', svc: 'sonarr' },
   { id: 'calendar', label: 'Calendar', icon: 'calendar', svc: 'calendar' },
+  { id: 'playlists', label: 'Playlists', icon: 'playlist', svc: 'playlists' },
   { id: 'server', label: 'Server', icon: 'chart', svc: 'tautulli' },
 ];
 
 Routes.dashboard = async ([tabArg] = []) => {
   const s = App.config.services;
-  const tabs = DASH_TABS.filter((t) => (t.id === 'movies' ? s.radarr?.enabled : t.id === 'tv' ? s.sonarr?.enabled : t.id === 'calendar' ? (s.sonarr?.enabled || s.radarr?.enabled) : true));
+  const tabs = DASH_TABS.filter((t) => (t.id === 'movies' ? s.radarr?.enabled : t.id === 'tv' ? s.sonarr?.enabled : t.id === 'calendar' ? (s.sonarr?.enabled || s.radarr?.enabled) : t.id === 'playlists' ? s.playlistarr?.enabled : true));
   let tab = tabArg || App.prefs.dashTab;
   if (!tabs.some((t) => t.id === tab)) tab = tabs[0].id;
   if (App.prefs.dashTab !== tab) { App.prefs.dashTab = tab; savePrefs(); }
   const accent = DASH_TABS.find((t) => t.id === tab).svc;
 
   setScreen(accent, `<div class="screen">
-    ${tab === 'calendar' ? '' : `<div class="row" style="margin:0 12px;gap:8px"><button class="icon-btn" data-menu>${icon('menu', 28)}</button>
+    ${tab === 'calendar' || tab === 'playlists' ? '' : `<div class="row" style="margin:0 12px;gap:8px"><button class="icon-btn" data-menu>${icon('menu', 28)}</button>
       <a class="dsearch" href="#/search">${icon('search', 22)}<span>Search Movies, TV...</span></a>
       <a class="icon-btn" href="#/settings">${icon('settings', 24)}</a></div>`}
     <div id="d-search"></div>
@@ -33,6 +34,7 @@ Routes.dashboard = async ([tabArg] = []) => {
   const body = $('#dbody');
 
   if (tab === 'calendar') return calendarInto(body);
+  if (tab === 'playlists') return playlistsInto(body);
 
   if (s.sonarr?.enabled) loadItems('sonarr').catch(() => {});
   if (s.radarr?.enabled) loadItems('radarr').catch(() => {});
@@ -158,8 +160,8 @@ Routes.settings = () => {
       <button class="action" id="startBtn"><span class="ico">${icon('rocket', 26)}</span><span>Startup service<br><small class="muted">${SVC_NAMES[p.startup] || 'Dashboard'}</small></span><span class="arrow">${icon('chevRight', 22)}</span></button>
       <button class="action" id="colsBtn"><span class="ico">${icon('layout', 26)}</span><span>Poster columns<br><small class="muted">${p.cols}</small></span><span class="arrow">${icon('chevRight', 22)}</span></button>
     </div>
-    <div class="card"><h3>Services</h3>${['sonarr', 'radarr', 'qbit', 'tautulli'].map((n) => `<div class="list-row">${svcMark(n, 36)}
-      <div class="grow"><div class="l1">${SVC_NAMES[n] === 'Torrents' ? 'qBittorrent' : SVC_NAMES[n]}</div><div class="l2">${App.config.services[n]?.enabled ? esc(App.config.services[n].webUrl || 'Connected through server') : 'Not configured'}</div></div>
+    <div class="card"><h3>Services</h3>${['sonarr', 'radarr', 'qbit', 'tautulli', 'playlistarr'].map((n) => `<div class="list-row">${svcMark(n === 'playlistarr' ? 'playlists' : n, 36)}
+      <div class="grow"><div class="l1">${n === 'qbit' ? 'qBittorrent' : n === 'playlistarr' ? 'Playlistarr' : SVC_NAMES[n]}</div><div class="l2">${App.config.services[n]?.enabled ? esc(App.config.services[n].webUrl || 'Connected through server') : 'Not configured'}</div></div>
       <span class="tag ${App.config.services[n]?.enabled ? 'green' : ''}">${App.config.services[n]?.enabled ? 'On' : 'Off'}</span></div>`).join('')}
       <p class="muted" style="font-size:13px;line-height:1.5;margin:12px 0 0">Service URLs and API keys live on the server (container environment variables), never on this device.</p></div>
     <div class="actions">

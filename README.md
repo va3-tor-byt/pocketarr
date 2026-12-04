@@ -10,7 +10,9 @@ A phone-first web dashboard for **Sonarr, Radarr, qBittorrent and Tautulli**, la
   - **Server**: Tautulli streams and weekly stats, plus active downloads (Unraid metrics are planned)
 - **Universal search**: one search bar for your library, new movies and shows (via Sonarr/Radarr lookups) and, with a TMDB key, people. Recent searches are remembered
 - **Overview pages for new titles**: backdrop, trailer, ratings (TMDB, IMDb, Metacritic, Rotten Tomatoes), release dates and an *Add to Radarr / Sonarr* button. With a TMDB key: budget/revenue, Where to Watch and cast
-- **People pages** (TMDB): photo, biography and filmography, marking what's already in your library
+- **Playlists** (with [Playlistarr](https://github.com/va3-tor-byt/playlistarr)): describe a playlist in plain English, review what's in your library and what will be grabbed, then create it. Each playlist shows live download status (stalled downloads, retries), Plex sync status and an *Add more…* box. *Add to playlist…* is on every show and movie page, and the Sonarr/Radarr queues label downloads that are for a playlist. Playlistarr keeps running as its own container
+- **Computer, tablet and phone layouts**: on wide screens the menu stays open on the left, section tabs move to the top, more posters fit per row, detail pages use columns and dialogs open in the middle
+- **People pages** (TMDB): photo, age and birthplace, biography, and the full filmography filtered by All / Movies / TV, sorted newest, oldest, most popular or highest rated, grouped by year, marking what's already in your library
 - **Universal Calendar**: month grid with movie and TV dots and *New Season* markers, plus the selected day's releases
 - **Sonarr / Radarr**: poster library with filters, sort and search; detail pages with per-season and per-episode monitoring; automatic and manual (interactive) search; delete files; queue; history; RSS sync / refresh / search-all-missing; health and disk space; add new series or movies
 - **qBittorrent**: live list with speeds, pause/resume, force start, recheck, category, delete (with or without files), add magnets
@@ -46,6 +48,8 @@ To update, use Unraid's normal **Check for Updates**, then **Apply update**. Eve
 | `RADARR_URL`, `RADARR_API_KEY` | |
 | `QBIT_URL`, `QBIT_USERNAME`, `QBIT_PASSWORD` | Leave the username blank if qBittorrent bypasses auth for Pocketarr's subnet. |
 | `TAUTULLI_URL`, `TAUTULLI_API_KEY` | |
+| `PLAYLISTARR_URL`, `PLAYLISTARR_PASSWORD` (optional) | Your Playlistarr container and its `APP_PASSWORD`. Turns on the Playlists tab. |
+| `PLAYLISTARR_WEB_URL` (optional) | Address for the *Open Playlistarr* links. |
 | `TMDB_API_KEY` (optional) | A TMDB v3 API key or v4 read access token. Turns on people search, cast, budget/revenue and Where to Watch. |
 | `TMDB_REGION` | Country for Where to Watch. Default `CA`. |
 | `*_WEB_URL` (optional) | The address "View on Web" opens, if it differs from the internal URL. |

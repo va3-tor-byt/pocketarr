@@ -11,7 +11,7 @@ const fmtRuntime = (m) => (m ? (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : 
 function castCardHTML(cast) {
   if (!cast?.length) return '';
   return `<div class="card" style="padding:18px 0"><h3 style="padding:0 18px">Cast</h3><div class="hscroll cast-row">${cast.slice(0, 20).map((c) => `
-    <a class="cast" href="#/person/${c.id}">
+    <a class="cast" href="#/person/${c.id}${(c.character || (c.roles || [])[0]?.character) ? '/' + encodeURIComponent(c.character || c.roles[0].character) : ''}">
       <div class="cast-pic">${c.profile_path && !DEMO ? `<img src="${esc(tmdbImg(c.profile_path, 'w185'))}" alt="" loading="lazy" onerror="this.remove()">` : icon('user', 30)}</div>
       <div class="cast-n">${esc(c.name)}</div><div class="cast-c">${esc(c.character || (c.roles || [])[0]?.character || '')}</div></a>`).join('')}</div></div>`;
 }
@@ -97,7 +97,7 @@ Routes.preview = async ([kind, rawId]) => {
   setScreen(svc, `<div class="detail">
     <div class="hero">
       <div class="bg" style="${fan ? `background-image:url('${esc(fan)}')` : phStyle(item.title)}"></div>
-      <div class="topbtns"><button data-back="#/search">${icon('back', 24)}</button></div>
+      <div class="topbtns"><button data-back="#/search">${icon('back', 24)}</button>${plOn() ? `<div class="r"><button id="plBtn" aria-label="Add to playlist">${icon('playlist', 22)}</button></div>` : ''}</div>
       ${trailerKey ? `<a class="trailer-btn" href="https://www.youtube.com/watch?v=${esc(trailerKey)}" target="_blank" rel="noopener" aria-label="Play trailer">${icon('play', 34)}</a>` : ''}
       <div class="hero-body">${posterHTML(poster, item.title)}
         <div class="info"><h1>${esc(item.title)}</h1>
@@ -126,40 +126,99 @@ Routes.preview = async ([kind, rawId]) => {
     ${t ? castCardHTML(isTv ? t.aggregate_credits?.cast : t.credits?.cast) : ''}
   </div>`);
   $('#addBtn').addEventListener('click', () => addSheet(svc, item));
+  $('#plBtn')?.addEventListener('click', () => addToPlaylist(item.title, isTv ? 'tv' : 'movie', item.year));
 };
 
 /* ---------- person page ---------- */
-Routes.person = async ([rawId]) => {
+// #/person/<tmdbId>[/<role you came from>]
+Routes.person = async ([rawId, roleArg]) => {
   loading('dashboard');
   const p = await tmdb(`person/${+rawId}`, { append_to_response: 'combined_credits' });
+  const role = roleArg ? decodeURIComponent(roleArg) : '';
   const lib = {
     movie: new Map((App.cache.radarr?.items || []).map((m) => [m.tmdbId, m])),
-    tv: new Map((App.cache.sonarr?.items || []).filter((s) => s.tmdbId).map((s) => [s.tmdbId, s])),
+    tv: new Map((App.cache.sonarr?.items || []).filter((x) => x.tmdbId).map((x) => [x.tmdbId, x])),
   };
-  const seen = new Set();
-  const credits = [...(p.combined_credits?.cast || []), ...(p.combined_credits?.crew || [])]
-    .filter((c) => (c.media_type === 'movie' || c.media_type === 'tv') && !seen.has(c.media_type + c.id) && seen.add(c.media_type + c.id))
-    .sort((a, b) => (b.popularity || 0) - (a.popularity || 0)).slice(0, 60);
-  const age = p.birthday ? Math.floor((new Date(p.deathday || Date.now()) - new Date(p.birthday)) / 31557600000) : null;
-  setScreen('dashboard', `<div class="detail">
-    <div class="hero person-hero"><div class="topbtns"><button data-back="#/search">${icon('back', 24)}</button></div>
-      <div class="hero-body"><div class="person-pic">${p.profile_path && !DEMO ? `<img src="${esc(tmdbImg(p.profile_path, 'h632'))}" alt="">` : icon('user', 60)}</div>
-        <div class="info"><h1>${esc(p.name)}</h1><div class="meta">${esc(p.known_for_department || '')}</div>
-          <div class="genres">${p.birthday ? `Born ${fmtDate(p.birthday)}${age != null && !p.deathday ? ` (${age})` : ''}` : ''}${p.place_of_birth ? `<br>${esc(p.place_of_birth)}` : ''}</div></div></div></div>
-    ${p.biography ? `<div class="card"><h3>Biography</h3><div class="overview">${esc(p.biography)}</div></div>` : ''}
-    <div class="sec-h"><h2>Known For</h2></div>
-    <div class="grid" style="--cols:${App.prefs.cols}">${credits.map((c) => {
+  // one row per title; roles (characters and jobs) combined; talk shows and news left out
+  const byKey = new Map();
+  for (const c of [...(p.combined_credits?.cast || []), ...(p.combined_credits?.crew || [])]) {
+    if (c.media_type !== 'movie' && c.media_type !== 'tv') continue;
+    if ((c.genre_ids || []).some((g) => g === 10767 || g === 10763)) continue;
+    const k = c.media_type + c.id;
+    const r = c.character || c.job || '';
+    const prev = byKey.get(k);
+    if (prev) { if (r && !prev.roles.includes(r)) prev.roles.push(r); prev.episodes = Math.max(prev.episodes || 0, c.episode_count || 0); continue; }
+    byKey.set(k, { ...c, roles: r ? [r] : [], episodes: c.episode_count || 0, date: c.release_date || c.first_air_date || '' });
+  }
+  const credits = [...byKey.values()];
+  const now = new Date();
+  const age = p.birthday ? Math.floor((new Date(p.deathday || now) - new Date(p.birthday)) / 31557600000) : null;
+  const pr = App.prefs.person || (App.prefs.person = { filter: 'all', sort: 'newest' });
+  const counts = { all: credits.length, movie: credits.filter((c) => c.media_type === 'movie').length, tv: credits.filter((c) => c.media_type === 'tv').length };
+
+  setScreen('dashboard', `<div class="detail person">
+    <div class="person-top">
+      ${p.profile_path && !DEMO ? `<img src="${esc(tmdbImg(p.profile_path, 'h632'))}" alt="">` : `<div class="person-ph">${icon('user', 90, 1.2)}</div>`}
+      <div class="topbtns"><button data-back="#/search">${icon('back', 24)}</button></div>
+      <div class="person-cap">
+        ${role ? `<span class="role-chip">${esc(role)}</span>` : ''}
+        <h1>${esc(p.name)}</h1>
+        <div class="person-pills">${age != null ? `<span>${p.deathday ? `Died aged ${age}` : `${age} years old`}</span>` : ''}${p.place_of_birth ? `<span>Born: ${esc(p.place_of_birth)}</span>` : ''}${p.known_for_department ? `<span>${esc(p.known_for_department)}</span>` : ''}</div>
+      </div>
+    </div>
+    ${p.biography ? `<div class="card bio"><div class="bio-h">BIOGRAPHY</div><div class="overview" id="bio">${esc(p.biography)}</div>
+      <button class="bio-x" id="bioX">Expand ${icon('chevDown', 16)}</button></div>` : ''}
+    <div class="person-tools">
+      <button class="fchip ${pr.filter === 'all' ? 'on' : ''}" data-f="all">All <small>${counts.all}</small></button>
+      <button class="fchip m ${pr.filter === 'movie' ? 'on' : ''}" data-f="movie">Movies <small>${counts.movie}</small></button>
+      <button class="fchip t ${pr.filter === 'tv' ? 'on' : ''}" data-f="tv">TV <small>${counts.tv}</small></button>
+      <span class="spacer"></span><button class="round-btn" id="psort" aria-label="Sort">${icon('filter', 22)}</button>
+    </div>
+    <div id="credits"></div>
+  </div>`);
+
+  const draw = () => {
+    let list = credits.filter((c) => pr.filter === 'all' || c.media_type === pr.filter);
+    const byDate = (a, b) => (a.date || '9999').localeCompare(b.date || '9999');
+    if (pr.sort === 'newest') list.sort((a, b) => -byDate(a, b));
+    if (pr.sort === 'oldest') list.sort((a, b) => (a.date ? 0 : 1) - (b.date ? 0 : 1) || byDate(a, b));
+    if (pr.sort === 'popular') list.sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
+    if (pr.sort === 'rating') list.sort((a, b) => (b.vote_count > 20) - (a.vote_count > 20) || (b.vote_average || 0) - (a.vote_average || 0));
+    const row = (c) => {
       const isTv = c.media_type === 'tv';
       const have = lib[isTv ? 'tv' : 'movie'].get(c.id);
       const title = c.title || c.name;
-      const year = (c.release_date || c.first_air_date || '').slice(0, 4);
       const href = have ? `#/${isTv ? 'sonarr' : 'radarr'}/${isTv ? 'series' : 'movie'}/${have.id}` : isTv ? '' : `#/preview/movie/${c.id}`;
-      return `<a class="tile svc-${isTv ? 'sonarr' : 'radarr'}" ${href ? `href="${href}"` : `data-tvtmdb="${c.id}"`}>
-        ${posterHTML(tmdbImg(c.poster_path), title, have ? `<span class="badge">${icon('check', 14)} In library</span>` : '')}
-        <div class="t">${esc(title)}</div><div class="s">${year}${c.character ? ` · ${esc(c.character)}` : c.job ? ` · ${esc(c.job)}` : ''}</div></a>`;
-    }).join('')}</div>
-  </div>`);
-  $('.overview')?.addEventListener('click', (e) => e.currentTarget.classList.toggle('open'));
+      const upcoming = c.date && new Date(c.date) > now;
+      return `<a class="credit svc-${isTv ? 'sonarr' : 'radarr'}" ${href ? `href="${href}"` : `data-tvtmdb="${c.id}"`}>
+        ${thumbHTML(tmdbImg(c.poster_path, 'w185'), title)}
+        <div class="grow"><div class="cr-t">${esc(title)}</div>
+          <div class="cr-m">${c.vote_average && c.vote_count > 5 ? `<span class="cr-r">${icon('star', 12)} ${c.vote_average.toFixed(1)}</span>` : ''}<b>${c.date ? c.date.slice(0, 4) : 'TBA'}</b>${upcoming ? '<span class="tag accent">Upcoming</span>' : ''}${isTv ? '<span class="tag blue">TV</span>' : ''}${have ? `<span class="tag green">${icon('check', 12)} In library</span>` : ''}</div>
+          ${c.roles.length ? `<div class="cr-role">${esc(c.roles.join(', '))}${isTv && c.episodes ? ` · ${c.episodes} ep` : ''}</div>` : ''}
+          ${c.overview ? `<div class="cr-o">${esc(c.overview)}</div>` : ''}</div>
+        <span class="chev">${icon('chevRight', 18)}</span></a>`;
+    };
+    let html = '';
+    if (pr.sort === 'newest' || pr.sort === 'oldest') {
+      let cur = null;
+      for (const c of list) {
+        const y = c.date ? c.date.slice(0, 4) : 'TBA';
+        if (y !== cur) { html += `<div class="year-h">${y}</div>`; cur = y; }
+        html += row(c);
+      }
+    } else html = `<div style="height:8px"></div>${list.map(row).join('')}`;
+    $('#credits').innerHTML = html || '<div class="empty">No credits.</div>';
+  };
+  draw();
+  $$('.fchip').forEach((b) => b.addEventListener('click', () => { pr.filter = b.dataset.f; savePrefs(); $$('.fchip').forEach((x) => x.classList.toggle('on', x === b)); draw(); }));
+  $('#psort').addEventListener('click', () => menu('Sort by', [['newest', 'Newest first'], ['oldest', 'Oldest first'], ['popular', 'Most popular'], ['rating', 'Highest rated']].map(([id, l]) => ({
+    label: l, checked: pr.sort === id, onClick: () => { pr.sort = id; savePrefs(); draw(); },
+  }))));
+  $('#bioX')?.addEventListener('click', (e) => {
+    const open = $('#bio').classList.toggle('open');
+    e.currentTarget.innerHTML = `${open ? 'Collapse' : 'Expand'} ${icon('chevDown', 16)}`;
+    e.currentTarget.classList.toggle('open', open);
+  });
   viewEl().addEventListener('click', async (e) => {
     const a = e.target.closest('[data-tvtmdb]');
     if (!a) return;

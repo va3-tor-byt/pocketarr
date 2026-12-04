@@ -19,6 +19,7 @@ const services = {
   sonarr: { url: stripSlash(env('SONARR_URL')), key: env('SONARR_API_KEY'), web: stripSlash(env('SONARR_WEB_URL')) },
   radarr: { url: stripSlash(env('RADARR_URL')), key: env('RADARR_API_KEY'), web: stripSlash(env('RADARR_WEB_URL')) },
   tautulli: { url: stripSlash(env('TAUTULLI_URL')), key: env('TAUTULLI_API_KEY'), web: stripSlash(env('TAUTULLI_WEB_URL')) },
+  playlistarr: { url: stripSlash(env('PLAYLISTARR_URL')), pass: env('PLAYLISTARR_PASSWORD'), web: stripSlash(env('PLAYLISTARR_WEB_URL')) },
   qbit: { url: stripSlash(env('QBIT_URL')), user: env('QBIT_USERNAME'), pass: env('QBIT_PASSWORD'), web: stripSlash(env('QBIT_WEB_URL')) },
 };
 const TMDB_KEY = env('TMDB_API_KEY');
@@ -27,7 +28,7 @@ const TMDB_REGION = (env('TMDB_REGION', 'CA') || 'CA').toUpperCase();
 const enabled = (name) => {
   const s = services[name];
   if (!s.url) return false;
-  if (name === 'qbit') return true; // auth optional (subnet whitelist)
+  if (name === 'qbit' || name === 'playlistarr') return true; // auth optional
   return !!s.key;
 };
 
@@ -166,6 +167,25 @@ async function proxyQbit(req, res, subpath, search) {
   } catch (e) { upstreamError(res, 'qbittorrent', e); }
 }
 
+// ---------- Playlistarr (runs as its own container; Pocketarr is the phone UI) ----------
+async function proxyPlaylistarr(req, res, subpath, search) {
+  const s = services.playlistarr;
+  const body = ['GET', 'HEAD'].includes(req.method) ? undefined : await readBody(req);
+  const headers = { Accept: 'application/json' };
+  if (s.pass) headers.Authorization = 'Basic ' + Buffer.from(`pocketarr:${s.pass}`).toString('base64');
+  if (body && body.length) headers['Content-Type'] = req.headers['content-type'] || 'application/json';
+  // asking (Claude), creating and checking playlists talk to Plex/Sonarr and can be slow
+  const slow = /^(ask|draft|drafts|rules\/[^/]+\/(apply|merge|items|wishlist))/.test(subpath);
+  try {
+    const r = await fetch(`${s.url}/api/${subpath}${search}`, {
+      method: req.method, headers, body: body && body.length ? body : undefined,
+      signal: AbortSignal.timeout(slow ? Math.max(TIMEOUT_MS, 180000) : TIMEOUT_MS),
+    });
+    const cache = subpath.startsWith('thumb') && r.ok ? 'public, max-age=86400' : 'no-store';
+    await relay(res, r, { 'Cache-Control': cache }, 'playlistarr');
+  } catch (e) { upstreamError(res, 'playlistarr', e); }
+}
+
 // ---------- TMDB (optional: people, cast, budget, where to watch) ----------
 const TMDB_ALLOWED = /^(search\/(person|multi|movie|tv)|movie\/\d+|tv\/\d+(\/external_ids)?|person\/\d+|find\/[\w-]+)$/;
 async function proxyTmdb(req, res, subpath, params) {
@@ -278,6 +298,10 @@ const server = http.createServer(async (req, res) => {
     if ((m = p.match(/^\/api\/qbit\/(.+)$/))) {
       if (!enabled('qbit')) return send(res, 404, { error: 'qbittorrent is not configured' });
       return proxyQbit(req, res, m[1], search);
+    }
+    if ((m = p.match(/^\/api\/playlistarr\/(.+)$/))) {
+      if (!enabled('playlistarr')) return send(res, 404, { error: 'playlistarr is not configured' });
+      return proxyPlaylistarr(req, res, m[1], search);
     }
     if ((m = p.match(/^\/api\/tmdb\/(.+)$/))) {
       if (!TMDB_KEY) return send(res, 404, { error: 'TMDB is not configured' });

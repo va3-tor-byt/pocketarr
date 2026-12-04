@@ -158,11 +158,49 @@ const Mock = (() => {
   const ok = (v) => Promise.resolve(JSON.parse(JSON.stringify(v)));
   const delay = (v, ms = 250) => new Promise((r) => setTimeout(() => r(JSON.parse(JSON.stringify(v))), ms));
 
-  function handle(method, path) {
+  // ---- Playlistarr (fake) ----
+  const plItems = () => {
+    const sh = series[3];
+    return [
+      ...[1, 2, 3, 4].map((e) => ({ kind: 'lib', key: `l${e}`, type: 'episode', title: ['Pilot', 'Undertow', 'Low Tide', 'The Keeper'][e - 1], show: sh.title, season: 2, episode: e, airdate: `2021-12-${10 + e}`, thumb: '', status: 'in_library', checked: true })),
+      { kind: 'wish', key: 'w1', type: 'episode', title: 'Ember', show: sh.title, season: 3, episode: 8, airdate: '2023-12-20', status: 'downloading', progress: 64, retries: 0, checked: true },
+      { kind: 'wish', key: 'w2', type: 'episode', title: 'Homeward', show: sh.title, season: 4, episode: 9, airdate: '2024-12-18', status: 'downloading', queue_reason: 'stalled', queue_text: 'Stalled, no seeders', stalled_hours: 6, retries: 2, checked: true },
+      { kind: 'wish', key: 'w3', type: 'episode', title: 'Afterglow', show: series[0].title, season: 1, episode: 7, airdate: '2024-12-24', status: 'grabbing', checked: true },
+      { kind: 'wish', key: 'w4', type: 'episode', title: 'Riptide', show: series[0].title, season: 2, episode: 6, airdate: '2025-12-23', status: 'new', checked: false },
+      { kind: 'wish', key: 'w5', type: 'movie', title: movies[7].title, year: movies[7].year, status: 'not_found', checked: true, note: 'No releases found on your indexers yet.' },
+    ];
+  };
+  const plRules = [
+    { id: 'r1', name: 'Christmas Specials', playlist_title: 'Christmas Specials', output: 'playlist', wishlist_shows: [{ title: series[3].title }, { title: series[0].title }], wish_movies: [{ title: movies[7].title }], last_run: { count: 4 }, wish_counts: { downloading: 2, searching: 1, pending: 1, not_found: 1 }, sort: 'airdate' },
+    { id: 'r2', name: 'Thanksgiving', playlist_title: 'Thanksgiving', output: 'playlist', scope: 'library', wishlist_shows: [], last_run: { count: 12 }, wish_counts: {} },
+  ];
+  const plDraft = (title) => ({ playlist_title: title, name: title, wishlist_shows: [{ title: series[3].title }, { title: series[0].title }], wish_movies: [], sort: 'airdate', story_order: [] });
+  function playlistarr(method, p, body) {
+    const sub = p.replace('/api/playlistarr/', '');
+    if (sub === 'status') return ok({ ok: true, claude: true, server: 'Plex' });
+    if (sub === 'rules' && method === 'GET') return delay(plRules);
+    if (sub === 'wishlist') return ok({ rules: [{ rule_id: 'r1', playlist: 'Christmas Specials', items: [{ type: 'episode', show: series[0].title, season: 3, episode: 8, retries: 1 }] }] });
+    if (sub === 'ask') {
+      const items = plItems().map((i) => ({ ...i, status: i.status === 'new' || i.status === 'not_found' ? 'missing' : i.kind === 'wish' ? 'missing' : i.status, checked: true }));
+      return delay({ intent: 'playlist', answer: `Here’s a playlist for “${body?.prompt || ''}”: ${items.length} episodes, 4 already in your library.`, source: 'claude', draft: plDraft('Christmas Episodes'), items, sonarr: true, radarr: true, resolved: [], errors: [],
+        suggestions: body?.rule_id ? [] : [{ show: { id: 9, title: series[6].title, year: series[6].year, poster: '' }, why: 'Has a beloved Christmas episode', matches: 2, in_library: 0, examples: ['Homeward', 'Afterglow'] }] }, 900);
+    }
+    if (sub === 'draft/preview') return delay({ items: plItems().map((i) => ({ ...i, status: i.kind === 'wish' ? 'missing' : i.status })), sonarr: true, radarr: true, errors: [] }, 600);
+    if (sub === 'drafts/create') return delay({ rule: plRules[0], event: { targets: [{ count: 4 }], wishlist: { requested: 5 } } }, 800);
+    if (/^rules\/\w+\/items$/.test(sub)) return delay({ items: plItems(), sonarr: true, radarr: true });
+    if (/^rules\/\w+\/items\/toggle$/.test(sub)) { const it = plItems(); const t = it.find((i) => i.key === body?.key); if (t) t.checked = !!body.on; return delay({ items: it }); }
+    if (/^rules\/\w+\/sync$/.test(sub)) return ok(method === 'GET' ? { state: 'idle', pending: 2, exists: true } : { state: 'syncing' });
+    if (/^rules\/\w+\/merge$/.test(sub)) return delay({ event: { wishlist: { requested: 2 } } });
+    if (/^rules\/\w+\/apply$/.test(sub)) return delay({ targets: [{ count: 4 }], wishlist: { requested: 1 } });
+    return delay({ ok: true, started: 1 });
+  }
+
+  function handle(method, path, body) {
     const u = new URL(path, 'http://x');
     const p = u.pathname;
     const q = u.searchParams;
     let m;
+    if (p.startsWith('/api/playlistarr/')) return playlistarr(method, p, body);
     if (method !== 'GET' && !p.includes('/lookup')) {
       if ((m = p.match(/\/api\/sonarr\/series$/)) && method === 'POST') return ok({ id: series[0].id });
       if ((m = p.match(/\/api\/radarr\/movie$/)) && method === 'POST') return ok({ id: movies[0].id });
@@ -270,7 +308,7 @@ const Mock = (() => {
 
   const config = {
     authRequired: false, authed: true, tmdb: { enabled: true, region: 'CA' },
-    services: { sonarr: { enabled: true, webUrl: '' }, radarr: { enabled: true, webUrl: '' }, qbit: { enabled: true, webUrl: '' }, tautulli: { enabled: true, webUrl: '' } },
+    services: { playlistarr: { enabled: true, webUrl: '' }, sonarr: { enabled: true, webUrl: '' }, radarr: { enabled: true, webUrl: '' }, qbit: { enabled: true, webUrl: '' }, tautulli: { enabled: true, webUrl: '' } },
   };
   return { handle, config };
 })();

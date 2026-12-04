@@ -17,6 +17,9 @@ services:
       QBIT_PASSWORD: ""
       TAUTULLI_URL: "http://192.168.1.10:8181"
       TAUTULLI_API_KEY: ""
+      # Optional: Playlists tab (your Playlistarr container)
+      PLAYLISTARR_URL: ""
+      PLAYLISTARR_PASSWORD: ""
       # Optional: people search, cast, budget/revenue, Where to Watch
       TMDB_API_KEY: ""
       TMDB_REGION: "CA"

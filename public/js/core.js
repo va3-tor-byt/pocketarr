@@ -141,6 +141,10 @@ const ICONS = {
   logout: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   bolt: '<path d="M13 3 5 14h6l-1 7 8-11h-6z"/>',
+  playlist: '<path d="M4 6h12M4 11h12M4 16h7"/><path d="M15 15.5v-1l6-2v6"/><circle cx="13.5" cy="18.5" r="2"/>',
+  sparkles: '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+  send: '<path d="M4 12 20 4l-6 16-3-7z"/><path d="m11 13 9-9"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m14 6 4 4"/>',
   wifi: '<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01"/>',
 };
 function icon(name, size = 24, sw = 2) {
@@ -148,11 +152,11 @@ function icon(name, size = 24, sw = 2) {
 }
 // Simple service marks (original designs, not the projects' logos)
 function svcMark(svc, size = 40) {
-  const c = { calendar: '#6fbf73', dashboard: '#9a9cab', sonarr: '#35c5f4', radarr: '#ffc230', qbit: '#8c6cf2', tautulli: '#f0a33a', settings: '#9a9cab' }[svc];
-  const ic = { calendar: 'calendar', dashboard: 'dash', sonarr: 'tv', radarr: 'film', qbit: 'magnet', tautulli: 'chart', settings: 'settings' }[svc];
+  const c = { playlists: '#4caf50', calendar: '#6fbf73', dashboard: '#9a9cab', sonarr: '#35c5f4', radarr: '#ffc230', qbit: '#8c6cf2', tautulli: '#f0a33a', settings: '#9a9cab' }[svc];
+  const ic = { playlists: 'playlist', calendar: 'calendar', dashboard: 'dash', sonarr: 'tv', radarr: 'film', qbit: 'magnet', tautulli: 'chart', settings: 'settings' }[svc];
   return `<span class="nav-ico" style="width:${size}px;height:${size}px;background:${c}26;color:${c}">${icon(ic, Math.round(size * 0.55))}</span>`;
 }
-const SVC_NAMES = { dashboard: 'Dashboard', calendar: 'Calendar', qbit: 'Torrents', sonarr: 'Sonarr', radarr: 'Radarr', tautulli: 'Tautulli', settings: 'Settings' };
+const SVC_NAMES = { dashboard: 'Dashboard', calendar: 'Calendar', playlists: 'Playlists', qbit: 'Torrents', sonarr: 'Sonarr', radarr: 'Radarr', tautulli: 'Tautulli', settings: 'Settings' };
 
 /* ---------- poster ---------- */
 function hashHue(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; }
@@ -254,7 +258,7 @@ function enabledServices() {
   return ['qbit', 'sonarr', 'radarr', 'tautulli'].filter((n) => s[n]?.enabled);
 }
 function renderDrawer(active) {
-  const items = ['dashboard', ...(App.config?.services?.sonarr?.enabled || App.config?.services?.radarr?.enabled ? ['calendar'] : []), ...enabledServices()];
+  const items = ['dashboard', ...(App.config?.services?.sonarr?.enabled || App.config?.services?.radarr?.enabled ? ['calendar'] : []), ...(App.config?.services?.playlistarr?.enabled ? ['playlists'] : []), ...enabledServices()];
   $('#drawer').innerHTML = `
     <div class="brand">
       <svg width="46" height="46" viewBox="0 0 48 48"><rect x="6" y="4" width="36" height="40" rx="10" fill="#2c3a30"/><path d="M17 33V15h8a6 6 0 0 1 0 12h-8" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="31" cy="33" r="3" fill="#4caf50"/></svg>
@@ -301,7 +305,8 @@ async function route(force) {
   const name = parts[0] || App.prefs.startup || 'dashboard';
   if (App.config?.authRequired && !App.config.authed && name !== 'login') { location.hash = '#/login'; return; }
   const fn = Routes[name] || Routes.dashboard;
-  renderDrawer(['dashboard', 'calendar', 'qbit', 'sonarr', 'radarr', 'tautulli'].includes(name) ? name : '');
+  const navName = name === 'dashboard' && ['calendar', 'playlists'].includes(parts[1]) ? parts[1] : name;
+  renderDrawer(['dashboard', 'calendar', 'playlists', 'qbit', 'sonarr', 'radarr', 'tautulli'].includes(navName) ? navName : '');
   try { await fn(parts.slice(1)); } catch (e) { console.error(e); setScreen(name, `<div class="screen no-nav">${errorBox(e)}</div>`); }
 }
 

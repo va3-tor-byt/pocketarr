@@ -21,11 +21,17 @@ const servers = [
   }).listen(19002),
   http.createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ response: { data: { u: req.url } } })); }).listen(19003),
   http.createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ u: req.url, auth: req.headers.authorization || null })); }).listen(19004),
+  http.createServer((req, res) => {
+    let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => {
+      if (req.headers.authorization !== 'Basic ' + Buffer.from('pocketarr:plpw').toString('base64')) { res.writeHead(401); return res.end(); }
+      res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ m: req.method, u: req.url, b }));
+    });
+  }).listen(19005),
 ];
 
 const app = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
   env: { ...process.env, PORT: '19000', APP_PASSWORD: 'pw', SONARR_URL: 'http://127.0.0.1:19001', SONARR_API_KEY: 'skey',
-    QBIT_URL: 'http://127.0.0.1:19002', QBIT_USERNAME: 'a', QBIT_PASSWORD: 'b', TAUTULLI_URL: 'http://127.0.0.1:19003', TAUTULLI_API_KEY: 't', TMDB_API_KEY: 'tk', TMDB_BASE: 'http://127.0.0.1:19004' },
+    QBIT_URL: 'http://127.0.0.1:19002', QBIT_USERNAME: 'a', QBIT_PASSWORD: 'b', TAUTULLI_URL: 'http://127.0.0.1:19003', TAUTULLI_API_KEY: 't', TMDB_API_KEY: 'tk', TMDB_BASE: 'http://127.0.0.1:19004', PLAYLISTARR_URL: 'http://127.0.0.1:19005', PLAYLISTARR_PASSWORD: 'plpw' },
   stdio: 'inherit',
 });
 
@@ -54,6 +60,10 @@ const go = (p, o = {}) => fetch(B + p, o);
   assert.equal(tm.u, '/search/person?query=bob&api_key=tk');
   assert.equal((await go('/api/tmdb/account/123', h)).status, 400, 'TMDB path allow-list');
   assert.ok(cfg.tmdb.enabled && cfg.tmdb.region === 'CA');
+  assert.ok(cfg.services.playlistarr.enabled);
+  const pl = await (await go('/api/playlistarr/ask', { method: 'POST', body: '{"prompt":"x"}', headers: { cookie, 'Content-Type': 'application/json' } })).json();
+  assert.equal(pl.u, '/api/ask'); assert.equal(pl.m, 'POST'); assert.equal(pl.b, '{"prompt":"x"}');
+  assert.equal((await go('/js/playlists.js')).status, 200);
   assert.equal((await go('/sonarr/anything')).status, 200, 'SPA fallback');
   assert.equal((await go('/js/calendar.js')).status, 200);
   assert.equal((await go('/js/search.js')).status, 200);

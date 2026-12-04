@@ -271,7 +271,7 @@ function heroHTML(svc, it, statusLabel, statusCls, meta, genres) {
   return `<div class="hero">
     <div class="bg" style="${fan ? `background-image:url('${esc(fan)}')` : phStyle(it.title)}"></div>
     <div class="topbtns"><button data-back="#/${svc}">${icon('back', 24)}</button>
-      <div class="r"><button id="refreshBtn">${icon('refresh', 22)}</button><button id="deleteBtn">${icon('trash', 22)}</button></div></div>
+      <div class="r">${typeof plOn === 'function' && plOn() ? `<button id="plBtn" aria-label="Add to playlist">${icon('playlist', 22)}</button>` : ''}<button id="refreshBtn">${icon('refresh', 22)}</button><button id="deleteBtn">${icon('trash', 22)}</button></div></div>
     <div class="hero-body">${posterHTML(arrImage(svc, it), it.title)}
       <div class="info"><span class="status-chip ${statusCls}">${icon(/ended/i.test(statusLabel) ? 'circleX' : /continuing|released/i.test(statusLabel) ? 'check' : 'clock', 18)} ${esc(statusLabel)}</span>
         <h1>${esc(it.title)}</h1><div class="meta">${meta}</div><div class="genres">${esc((genres || []).slice(0, 3).join(' · '))}</div></div>
@@ -306,6 +306,7 @@ function wireCommonDetail(svc, it, profiles, reload) {
     });
   });
   $('.overview')?.addEventListener('click', (e) => e.currentTarget.classList.toggle('open'));
+  $('#plBtn')?.addEventListener('click', () => addToPlaylist(it.title, isSeries(svc) ? 'tv' : 'movie', it.year));
 }
 const kv = (ic, k, v) => `<div class="kv"><span class="ico">${icon(ic, 24)}</span><span class="k">${esc(k)}</span><span class="v">${v}</span></div>`;
 
@@ -490,7 +491,7 @@ async function arrQueue(svc) {
   let records = [];
   const draw = async () => {
     try {
-      const data = await arr(svc).get(`queue?page=1&pageSize=200&${ARR[svc].queueInclude}`);
+      const [data, plmap] = await Promise.all([arr(svc).get(`queue?page=1&pageSize=200&${ARR[svc].queueInclude}`), typeof playlistarrQueueIndex === 'function' ? playlistarrQueueIndex() : null]);
       records = data.records || [];
       App.cache[svc].queueCount = data.totalRecords ?? records.length;
       const box = $('#q');
@@ -507,6 +508,7 @@ async function arrQueue(svc) {
         return `<button class="list-row" data-i="${i}">${thumbHTML(arrImage(svc, media), media.title || r.title)}
           <div class="grow"><div class="l1">${esc(title)}</div>
             <div class="l2">${esc(r.quality?.quality?.name || '')} · ${esc(r.downloadClient || r.protocol || '')} · ${fmtBytes(r.size)}</div>
+            ${plmap ? `<div class="pl-tags">${playlistarrLabel(plmap, r)}</div>` : ''}
             <div class="bar ${warn ? 'red' : ''}" style="margin-top:8px"><i style="width:${done}%"></i></div>
             <div class="l2" style="display:flex;justify-content:space-between"><span style="${warn ? 'color:#ff7a7e' : ''}">${esc(msg || `${Math.round(done)}%`)}</span><span>${esc(state || '')}</span></div>
           </div></button>`;
@@ -682,7 +684,7 @@ async function addSheet(svc, r) {
     ${series ? `<div class="field"><label>Monitor</label><select id="mon">${opt([['all', 'All Episodes'], ['future', 'Future Episodes'], ['missing', 'Missing Episodes'], ['existing', 'Existing Episodes'], ['firstSeason', 'First Season'], ['lastSeason', 'Latest Season'], ['pilot', 'Pilot Episode'], ['none', 'None']], last.mon || 'all')}</select></div>
       <div class="field"><label>Series type</label><select id="stype">${opt([['standard', 'Standard'], ['anime', 'Anime'], ['daily', 'Daily']], r.seriesType || 'standard')}</select></div>
       ${toggleRow('Season folders', 'seasonFolder', true)}`
-    : `<div class="field"><label>Minimum availability</label><select id="avail">${opt([['announced', 'Announced'], ['inCinemas', 'In Cinemas'], ['released', 'Released']], last.avail || 'released')}</select></div>
+    : `<div class="field"><label>Minimum availability</label><select id="avail">${opt([['announced', 'Announced'], ['inCinemas', 'In Cinemas'], ['released', 'Released']], 'released')}</select></div>
       ${toggleRow('Monitored', 'monitored', true)}`}
     ${toggleRow(series ? 'Start search for missing episodes' : 'Start search for movie', 'search', true)}
     <button class="btn solid block" id="addBtn" style="margin-top:14px">${icon('plus', 20)} Add ${series ? 'Series' : 'Movie'}</button>`,

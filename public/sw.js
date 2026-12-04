@@ -1,6 +1,6 @@
 // Network-first service worker. It only keeps a copy of the app for offline starts and never
 // serves a stale file while the server is reachable. API and image requests are not touched.
-const CACHE = 'pocketarr-v6';
+const CACHE = 'pocketarr-v7';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
