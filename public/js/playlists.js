@@ -251,7 +251,7 @@ async function plPage(id) {
       <div class="title" style="min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(rule.playlist_title)}</div>
         <div class="muted" style="font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(plContents(rule))}</div></div>
       <button class="icon-btn" id="p_more">${icon('dots', 24)}</button></div>
-    <div class="pl-sync" id="p_sync"><span class="spinner sm"></span> Checking Plex…</div>
+    <div class="pl-sync" id="p_sync"><span class="spinner sm"></span><span>Checking Plex…</span></div>
     ${rule.season?.enabled && !rule.in_season ? `<div class="card muted">${icon('calendar', 16)} Off season. It comes back on <b>${esc(rule.season.start)}</b>.</div>` : ''}
     <div class="card" style="padding:10px 10px 10px 14px">${askBoxHTML('more', 'Add more, e.g. “also The Office”')}</div>
     <div id="p_items"><div class="spinner"></div></div></div>`);
@@ -331,9 +331,15 @@ async function plSync(ruleId) {
   const el = $('#p_sync');
   if (!el) return;
   let st;
-  try { st = await pla(`rules/${ruleId}/sync`); } catch (e) { el.className = 'pl-sync err'; el.innerHTML = `${icon('alert', 18)} ${esc(e.message)}`; return; }
+  try { st = await pla(`rules/${ruleId}/sync`); } catch (e) {
+    if (!$('#p_sync')) return;
+    el.className = 'pl-sync err';
+    el.innerHTML = `${icon('alert', 18)}<span>Couldn’t check Plex: ${esc(e.message)}</span><button class="btn xs" id="sync_retry">Try again</button>`;
+    $('#sync_retry').addEventListener('click', () => { el.className = 'pl-sync'; el.innerHTML = '<span class="spinner sm"></span><span>Checking Plex…</span>'; plSync(ruleId); });
+    return;
+  }
   if (!$('#p_sync')) return;
-  if (st.state === 'syncing') { el.className = 'pl-sync'; el.innerHTML = '<span class="spinner sm"></span> Syncing to Plex…'; plSyncTimer = setTimeout(() => plSync(ruleId), 1500); return; }
+  if (st.state === 'syncing') { el.className = 'pl-sync'; el.innerHTML = '<span class="spinner sm"></span><span>Syncing to Plex…</span>'; plSyncTimer = setTimeout(() => plSync(ruleId), 1500); return; }
   if (st.state === 'error') {
     el.className = 'pl-sync err';
     el.innerHTML = `${icon('alert', 18)}<span>Couldn’t sync: ${esc(st.error || 'unknown error')}</span><button class="btn xs" id="sync_now">Try again</button>`;

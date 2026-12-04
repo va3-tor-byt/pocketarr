@@ -506,7 +506,8 @@ i.y { background: #f5c542; } i.b { background: #35c5f4; }
 .cbox.on { background: var(--accent); border-color: var(--accent); color: #111; }
 .cbox:disabled { opacity: .45; }
 .pl-sync { display: flex; align-items: center; gap: 10px; margin: 14px 14px 0; padding: 12px 14px; border-radius: 16px; background: var(--card); font-size: 14px; }
-.pl-sync span { flex: 1; }
+.pl-sync > span:not(.spinner) { flex: 1; }
+.pl-sync .spinner { flex: none; }
 .pl-sync.ok { color: #6fd174; }
 .pl-sync.warn { color: var(--yellow); }
 .pl-sync.err { color: #ff7a7e; }

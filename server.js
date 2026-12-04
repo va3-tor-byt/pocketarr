@@ -86,7 +86,8 @@ async function relay(res, upstream, extraHeaders = {}, name = 'upstream') {
 }
 function upstreamError(res, name, err) {
   console.error(`[${name}]`, err.message);
-  send(res, 502, { error: `Could not reach ${name}: ${err.message}` });
+  const timedOut = err.name === 'TimeoutError' || /aborted due to timeout/i.test(err.message);
+  send(res, timedOut ? 504 : 502, { error: timedOut ? `${name} took too long to answer. Try again in a moment.` : `Could not reach ${name}: ${err.message}` });
 }
 
 // ---------- *arr proxy ----------
@@ -175,7 +176,7 @@ async function proxyPlaylistarr(req, res, subpath, search) {
   if (s.pass) headers.Authorization = 'Basic ' + Buffer.from(`pocketarr:${s.pass}`).toString('base64');
   if (body && body.length) headers['Content-Type'] = req.headers['content-type'] || 'application/json';
   // asking (Claude), creating and checking playlists talk to Plex/Sonarr and can be slow
-  const slow = /^(ask|draft|drafts|rules\/[^/]+\/(apply|merge|items|wishlist))/.test(subpath);
+  const slow = /^(ask|draft|drafts|status|wishlist|rules\/[^/]+\/(apply|merge|items|wishlist|sync|preview))/.test(subpath);
   try {
     const r = await fetch(`${s.url}/api/${subpath}${search}`, {
       method: req.method, headers, body: body && body.length ? body : undefined,
